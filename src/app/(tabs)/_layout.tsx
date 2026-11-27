@@ -90,6 +90,7 @@ function AuthenticatedTabsLayout() {
         name="index"
         options={{
           title: "Início",
+          headerRight: () => <HeaderActions search />,
           tabBarIcon: ({ color, size }) => <House color={color} size={size} />,
         }}
       />

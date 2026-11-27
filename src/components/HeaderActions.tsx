@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, MessageCircle } from 'lucide-react-native';
+import { Bell, MessageCircle, Search } from 'lucide-react-native';
 import { startNotifications, useNotifications } from '@/services/notificationStore';
 import { colors } from '@/theme/colors';
+import { CommunitySearch } from '@/components/CommunitySearch';
 
 function Action({ icon: Icon, count, label, onPress }: { icon: typeof Bell; count: number; label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={styles.button}>
@@ -12,12 +13,17 @@ function Action({ icon: Icon, count, label, onPress }: { icon: typeof Bell; coun
   </Pressable>;
 }
 
-export function HeaderActions() {
+export function HeaderActions({ search = false }: { search?: boolean }) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const showSearch = search && __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname);
   const notifications = useNotifications();
   useEffect(() => { let stop: (() => void) | undefined; void startNotifications().then((cleanup) => { stop = cleanup; }); return () => stop?.(); }, []);
   const unreadNotifications = notifications.filter((item) => !item.read).length;
   const unreadMessages = notifications.filter((item) => !item.read && item.kind === 'message').length;
   return <View style={styles.actions}>
+    {showSearch && <Action icon={Search} count={0} label="Buscar na comunidade" onPress={() => setSearchOpen(true)} />}
+    {searchOpen && <CommunitySearch onClose={() => setSearchOpen(false)} />}
     <Action icon={Bell} count={unreadNotifications} label="Notificações" onPress={() => router.push('/(tabs)/notificacoes' as never)} />
     <Action icon={MessageCircle} count={unreadMessages} label="Mensagens" onPress={() => router.push('/(tabs)/chat' as never)} />
   </View>;
