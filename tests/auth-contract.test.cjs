@@ -5,6 +5,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+const themeMock = {
+  useColors: () => ({ tone: (light) => light }),
+  useAppTheme: () => ({ mode: 'light', setMode() {} }),
+  defineStyles: (factory) => () => factory(themeMock.useColors()),
+};
+
 // Executa os módulos reais com armazenamento, rede e navegação isolados.
 // Nenhuma conta ou requisição de produção é usada nos testes.
 function load(file, mocks) {
@@ -269,7 +275,7 @@ function loginFixture(response, verifyMfa = async () => ({ token: validToken }))
     },
     '@/components/input': { Input: 'Input' },
     '@/components/Buttom': { Button: 'Button' },
-    '@/theme/colors': { colors: {} },
+    '@/theme/ThemeProvider': themeMock,
     '@/assets/duke2.png': {},
     '@/services/api': {
       authApi: {
@@ -440,7 +446,7 @@ function guardFixture({ token = validToken, validate = async () => ({ active: tr
       authApi: { getSession: validate },
       extractApiErrorMessage: (error) => error.message,
     },
-    '@/theme/colors': { colors: {} },
+    '@/theme/ThemeProvider': themeMock,
   });
   SessionGuard({ children: 'TabsNavigator' });
   return { state, focus: () => focus() };

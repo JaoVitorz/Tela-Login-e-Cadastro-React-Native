@@ -14,12 +14,14 @@ import { useCallback, useState } from 'react';
 import { Link, Redirect, router, useFocusEffect } from 'expo-router';
 import { Input } from '@/components/input';
 import { Button } from '@/components/Buttom';
-import { colors } from '@/theme/colors';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
 import { authApi, extractApiErrorMessage } from '@/services/api';
 import { tokenStorage } from '@/services/tokenStorage';
 import React from 'react';
 
 export default function Index() {
+  const colors = useColors();
+  const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -306,7 +308,7 @@ export default function Index() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -403,4 +405,4 @@ const styles = StyleSheet.create({
     color: colors.textDark,
     fontSize: 13,
   },
-});
+}));

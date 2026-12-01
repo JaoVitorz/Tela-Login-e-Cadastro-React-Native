@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SessionGuard } from "@/components/SessionGuard";
 import React from "react";
 import {
   Alert,
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { Href, router, useLocalSearchParams } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import DateTimePicker, {
   DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -23,10 +25,13 @@ import {
   CalendarDays,
   CalendarPlus,
   Clock3,
+  ImagePlus,
+  X,
 } from "lucide-react-native";
 import { Input } from "@/components/input";
+import { prepareNativeEventBanner, prepareWebEventBanner } from "@/services/eventBanner";
 import { eventsApi, getEventsErrorMessage } from "@/services/eventsApi";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 import type { EventType } from "@/types/events";
 
 const eventTypes: Array<{ value: EventType; label: string }> = [
@@ -52,6 +57,8 @@ function WebDateTimeInput({
   min?: string;
   onChange: (value: string) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.webPickerWrapper}>
       <Text style={styles.label}>{label}</Text>
@@ -67,7 +74,7 @@ function WebDateTimeInput({
           boxSizing: "border-box",
           border: `1px solid ${colors.border}`,
           borderRadius: 8,
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
           color: colors.textDark,
           fontSize: 15,
           padding: "0 12px",
@@ -84,6 +91,8 @@ export default function NewEventScreen() {
 }
 
 function AuthenticatedNewEventScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const eventId = Array.isArray(id) ? id[0] : id;
   const isEditing = !!eventId;
@@ -101,7 +110,12 @@ function AuthenticatedNewEventScreen() {
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [zipCode, setZipCode] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [savedBanner, setSavedBanner] = useState("");
+  const [bannerChange, setBannerChange] = useState<string>();
+  const [preparingBanner, setPreparingBanner] = useState(false);
+  const [bannerError, setBannerError] = useState("");
+  const bannerInput = useRef<HTMLInputElement>(null);
+  const banner = bannerChange ?? savedBanner;
   const [maxParticipants, setMaxParticipants] = useState("");
   const [tags, setTags] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -132,7 +146,9 @@ function AuthenticatedNewEventScreen() {
         setCity(isOnline ? "" : event.location?.city || "");
         setState(isOnline ? "" : event.location?.state || "");
         setZipCode(isOnline ? "" : event.location?.zipCode || "");
-        setImageUrl(event.imageUrl || "");
+        setSavedBanner(event.imageUrl || "");
+        setBannerChange(undefined);
+        setBannerError("");
         setMaxParticipants(
           event.maxParticipants ? String(event.maxParticipants) : "",
         );
@@ -225,7 +241,39 @@ function AuthenticatedNewEventScreen() {
     setPickerResult(field, selected);
   }
 
+  async function chooseNativeBanner() {
+    setBannerError("");
+    setPreparingBanner(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"] });
+      if (result.canceled) return;
+      const { uri, width, height } = result.assets[0];
+      setBannerChange(await prepareNativeEventBanner(uri, width, height));
+    } catch (error) {
+      setBannerError(error instanceof Error ? error.message : "Não foi possível abrir a imagem.");
+    } finally {
+      setPreparingBanner(false);
+    }
+  }
+
+  async function chooseWebBanner(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setBannerError("");
+    setPreparingBanner(true);
+    try {
+      setBannerChange(await prepareWebEventBanner(file));
+    } catch {
+      setBannerError("Não foi possível preparar a imagem. Tente outra foto.");
+    } finally {
+      setPreparingBanner(false);
+    }
+  }
+
   async function handleSubmit() {
+    if (submitting || preparingBanner) return;
     setSubmitError("");
     const start = combineDateAndTime(startDate, startTime);
     const end = combineDateAndTime(endDate, endTime);
@@ -270,7 +318,9 @@ function AuthenticatedNewEventScreen() {
               state: state.trim().toUpperCase(),
               zipCode: zipCode.trim(),
             },
-        ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : {}),
+        ...(bannerChange !== undefined && (isEditing || bannerChange)
+          ? { imageUrl: bannerChange }
+          : {}),
         ...(Number(maxParticipants) > 0
           ? { maxParticipants: Number(maxParticipants) }
           : {}),
@@ -585,14 +635,59 @@ function AuthenticatedNewEventScreen() {
         )}
 
         <Text style={styles.sectionTitle}>Detalhes opcionais</Text>
-        <Input
-          label="URL da imagem/banner"
-          value={imageUrl}
-          onChangeText={setImageUrl}
-          placeholder="https://..."
-          keyboardType="url"
-          autoCapitalize="none"
-        />
+        <View>
+          <Text style={styles.label}>Imagem do evento</Text>
+          {Platform.OS === "web" && React.createElement("input", {
+            ref: bannerInput,
+            type: "file",
+            accept: "image/jpeg,image/png,image/webp",
+            onChange: chooseWebBanner,
+            style: { display: "none" },
+          })}
+          {!!banner && (
+            <Image
+              accessibilityLabel="Prévia da imagem do evento"
+              source={{ uri: banner }}
+              style={styles.bannerPreview}
+              resizeMode="cover"
+            />
+          )}
+          <View style={styles.bannerActions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={submitting || preparingBanner}
+              onPress={() => {
+                if (Platform.OS === "web") bannerInput.current?.click();
+                else void chooseNativeBanner();
+              }}
+              style={[styles.pickerButton, submitting && styles.submitDisabled]}
+            >
+              {preparingBanner
+                ? <ActivityIndicator size="small" color={colors.action} />
+                : <ImagePlus size={18} color={colors.action} />}
+              <Text style={styles.bannerActionText}>
+                {preparingBanner ? "Preparando imagem..." : banner ? "Trocar imagem" : "Selecionar imagem"}
+              </Text>
+            </Pressable>
+            {!!banner && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={submitting || preparingBanner}
+                onPress={() => {
+                  setBannerChange("");
+                  setBannerError("");
+                }}
+                style={styles.pickerButton}
+              >
+                <X size={18} color={colors.error} />
+                <Text style={styles.bannerActionText}>Remover imagem</Text>
+              </Pressable>
+            )}
+          </View>
+          {!!bannerError && (
+            <Text accessibilityRole="alert" style={styles.submitErrorText}>{bannerError}</Text>
+          )}
+        </View>
         <Input
           label="Limite de participantes"
           value={maxParticipants}
@@ -613,9 +708,9 @@ function AuthenticatedNewEventScreen() {
           </View>
         )}
         <Pressable
-          disabled={submitting}
+          disabled={submitting || preparingBanner}
           onPress={handleSubmit}
-          style={[styles.submit, submitting && styles.submitDisabled]}
+          style={[styles.submit, (submitting || preparingBanner) && styles.submitDisabled]}
         >
           <Text style={styles.submitText}>
             {submitting
@@ -699,11 +794,11 @@ function AuthenticatedNewEventScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#f7faf7" },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.tone("#f7faf7", colors.background) },
   loadingPage: {
     flex: 1,
-    backgroundColor: "#f7faf7",
+    backgroundColor: colors.tone("#f7faf7", colors.background),
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
@@ -747,14 +842,14 @@ const styles = StyleSheet.create({
   typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   typeButton: {
     borderWidth: 1,
-    borderColor: "#d5e1d7",
-    backgroundColor: colors.white,
+    borderColor: colors.tone("#d5e1d7", colors.border),
+    backgroundColor: colors.surface,
     borderRadius: 18,
     paddingHorizontal: 13,
     paddingVertical: 9,
   },
   typeButtonActive: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     borderColor: colors.action,
   },
   typeText: { fontSize: 12, color: colors.loginMuted, fontWeight: "700" },
@@ -768,24 +863,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
   pickerText: { fontSize: 14, color: colors.textDark, flex: 1 },
+  bannerPreview: {
+    width: "100%",
+    aspectRatio: 2,
+    maxHeight: 220,
+    borderRadius: 10,
+    backgroundColor: colors.border,
+    marginBottom: 8,
+  },
+  bannerActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  bannerActionText: { fontSize: 14, color: colors.textDark, fontWeight: "700" },
   pickerPlaceholder: { color: colors.placeholder },
   onlineRow: {
-    backgroundColor: "#e5f7ea",
+    backgroundColor: colors.tone("#e5f7ea", colors.tabsBackground),
     borderRadius: 14,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  onlineTitle: { color: colors.brandPanel, fontWeight: "800" },
-  onlineText: { color: "#477156", fontSize: 11, marginTop: 3 },
+  onlineTitle: { color: colors.brandText, fontWeight: "800" },
+  onlineText: { color: colors.tone("#477156", colors.brandText), fontSize: 11, marginTop: 3 },
   submitError: {
     borderWidth: 1,
     borderColor: colors.errorBorder,
@@ -797,7 +902,7 @@ const styles = StyleSheet.create({
   submit: {
     height: 52,
     borderRadius: 12,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 8,
@@ -816,7 +921,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   pickerModal: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     padding: 20,
@@ -844,9 +949,9 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderRadius: 10,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
   confirmPickerText: { color: colors.white, fontWeight: "800" },
-});
+}));

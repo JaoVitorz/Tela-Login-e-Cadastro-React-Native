@@ -2,10 +2,12 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { getPostsErrorMessage, postsApi } from '@/services/postsApi';
-import { colors } from '@/theme/colors';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
 import type { CommunityPost } from '@/types/posts';
 
 export function ProfilePosts({ userId }: { userId: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -105,8 +107,8 @@ export function ProfilePosts({ userId }: { userId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: colors.white, marginTop: 9, padding: 16, gap: 13 },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  card: { backgroundColor: colors.surface, marginTop: 9, padding: 16, gap: 13 },
   heading: { fontSize: 18, fontWeight: '800', color: colors.textDark },
   post: { gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 },
   title: { fontSize: 16, fontWeight: '700', color: colors.textDark },
@@ -115,4 +117,4 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: colors.textMuted },
   error: { color: colors.errorText, lineHeight: 22 },
   link: { color: colors.action, fontWeight: '700', paddingVertical: 10 },
-});
+}));

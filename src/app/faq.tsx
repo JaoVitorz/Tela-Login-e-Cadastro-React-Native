@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Link } from 'expo-router';
-import { AccountPage, accountStyles as s } from '@/components/AccountPage';
+import { AccountPage, useAccountStyles } from '@/components/AccountPage';
 
 const questions = [
   [
@@ -35,6 +35,7 @@ const questions = [
 ] as const;
 
 export default function FAQ() {
+  const s = useAccountStyles();
   const [open, setOpen] = useState<number | null>(0);
   return (
     <AccountPage

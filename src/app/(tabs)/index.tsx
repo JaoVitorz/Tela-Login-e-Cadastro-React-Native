@@ -1,19 +1,13 @@
 import { authApi } from '@/services/api';
 import { HomeFeed } from '@/components/HomeFeed';
-import { colors } from '@/theme/colors';
-import { router } from 'expo-router';
-import { Bot, CalendarDays, ChevronRight, Heart, PawPrint, UsersRound } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { router, useNavigation } from 'expo-router';
+import { CalendarDays, ChevronRight, Heart, PawPrint, UsersRound } from 'lucide-react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const shortcuts = [
-  {
-    title: 'Chat com IA',
-    text: 'Tire dúvidas sobre cuidados',
-    icon: Bot,
-    color: '#2f9e62',
-    action: () => Alert.alert('Em breve', 'O Chat com IA será a próxima funcionalidade do app.'),
-  },
   {
     title: 'Compatibilidade',
     text: 'Encontre seu par perfeito',
@@ -31,6 +25,8 @@ const shortcuts = [
 ];
 
 function ShortcutCard({ shortcut }: { shortcut: (typeof shortcuts)[number] }) {
+  const colors = useColors();
+  const styles = useStyles();
   const Icon = shortcut.icon;
 
   return (
@@ -46,9 +42,11 @@ function ShortcutCard({ shortcut }: { shortcut: (typeof shortcuts)[number] }) {
 }
 
 function CommunityBanner() {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.community}>
-      <UsersRound size={25} color={colors.brandPanel} />
+      <UsersRound size={25} color={colors.brandText} />
       <View style={styles.communityContent}>
         <Text style={styles.communityTitle}>Comunidade que transforma</Text>
         <Text style={styles.communityText}>
@@ -60,6 +58,10 @@ function CommunityBanner() {
 }
 
 export default function HomeScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+  const navigation = useNavigation<BottomTabNavigationProp<{ index: undefined }>>();
+  const feedScroll = useRef<ScrollView>(null);
   const [name, setName] = useState('Pet Lover');
   const [fullName, setFullName] = useState('Usuário');
   const [userId, setUserId] = useState<string | null>(null);
@@ -75,6 +77,13 @@ export default function HomeScreen() {
   useEffect(() => {
     loadProfile();
   }, []);
+  useEffect(() => {
+    return navigation.addListener('tabPress', (event) => {
+      requestAnimationFrame(() => {
+        if (!event.defaultPrevented) feedScroll.current?.scrollTo({ y: 0, animated: true });
+      });
+    });
+  }, [navigation]);
   async function refresh() {
     setRefreshing(true);
     await loadProfile();
@@ -82,6 +91,7 @@ export default function HomeScreen() {
   }
   return (
     <ScrollView
+      ref={feedScroll}
       style={styles.page}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
@@ -119,8 +129,8 @@ export default function HomeScreen() {
     </ScrollView>
   );
 }
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f7faf7' },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.tone('#f7faf7', colors.background) },
   content: { padding: 16, gap: 18, paddingBottom: 28 },
   hero: {
     backgroundColor: colors.brandPanel,
@@ -153,7 +163,7 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.textMuted, marginTop: 4, fontSize: 13 },
   shortcuts: { gap: 12, paddingRight: 8 },
   shortcut: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 15,
     width: 166,
     padding: 14,
@@ -186,18 +196,18 @@ const styles = StyleSheet.create({
   community: {
     flexDirection: 'row',
     gap: 12,
-    backgroundColor: '#e5f7ea',
+    backgroundColor: colors.tone('#e5f7ea', colors.tabsBackground),
     padding: 15,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#c7ead2',
+    borderColor: colors.tone('#c7ead2', colors.border),
   },
   communityContent: { flex: 1 },
-  communityTitle: { color: colors.brandPanel, fontWeight: '800' },
+  communityTitle: { color: colors.brandText, fontWeight: '800' },
   communityText: {
-    color: '#477156',
+    color: colors.tone('#477156', colors.brandText),
     fontSize: 12,
     lineHeight: 17,
     marginTop: 3,
   },
-});
+}));

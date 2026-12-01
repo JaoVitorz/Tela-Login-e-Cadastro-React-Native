@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
-import { colors } from '@/theme/colors';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
 
 export function AccountPage({
   title,
@@ -13,6 +13,8 @@ export function AccountPage({
   subtitle: string;
   children: ReactNode;
 }) {
+  const colors = useColors();
+  const accountStyles = useAccountStyles();
   return (
     <View style={accountStyles.page}>
       <View style={accountStyles.header}>
@@ -38,7 +40,7 @@ export function AccountPage({
   );
 }
 
-export const accountStyles = StyleSheet.create({
+export const useAccountStyles = defineStyles((colors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.tabsBackground },
   header: {
     padding: 16,
@@ -60,14 +62,14 @@ export const accountStyles = StyleSheet.create({
   },
   subtitle: { color: colors.loginMuted, fontSize: 15, lineHeight: 23 },
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     padding: 20,
     borderRadius: 16,
     gap: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  title: { color: colors.brandPanel, fontSize: 19, fontWeight: '700' },
+  title: { color: colors.brandText, fontSize: 19, fontWeight: '700' },
   text: { color: colors.textDark, fontSize: 15, lineHeight: 24 },
   button: {
     backgroundColor: colors.brandPanel,
@@ -87,7 +89,7 @@ export const accountStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryText: { color: colors.brandPanel, fontWeight: '700' },
+  secondaryText: { color: colors.brandText, fontWeight: '700' },
   error: {
     color: colors.errorText,
     backgroundColor: colors.errorBackground,
@@ -96,10 +98,10 @@ export const accountStyles = StyleSheet.create({
     lineHeight: 22,
   },
   success: {
-    color: colors.brandPanel,
+    color: colors.brandText,
     backgroundColor: colors.background,
     padding: 14,
     borderRadius: 10,
     lineHeight: 22,
   },
-});
+}));

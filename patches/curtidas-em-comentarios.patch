@@ -1,0 +1,101 @@
+diff --git a/src/controllers/postController.js b/src/controllers/postController.js
+index 82cfe05..fe15f6c 100644
+--- a/src/controllers/postController.js
++++ b/src/controllers/postController.js
+@@ -2,6 +2,16 @@ const Post = require('../models/postModel');
+ const mongoose = require('mongoose');
+ const { uploadImage, deleteImage } = require('../config/cloudinary');
+ 
++function withCommentLikes(post) {
++  return {
++    ...post,
++    comentarios: (post.comentarios || []).map((comment) => ({
++      ...comment,
++      likes: comment.likes || []
++    }))
++  };
++}
++
+ // Criar postagem
+ exports.createPost = async (req, res) => {
+   try {
+@@ -115,7 +125,7 @@ exports.getPosts = async (req, res) => {
+ 
+     return res.json({
+       success: true,
+-      data: posts,
++      data: posts.map(withCommentLikes),
+       pagination: {
+         page,
+         limit,
+@@ -332,6 +342,34 @@ exports.toggleLike = async (req, res) => {
+   }
+ };
+ 
++// Definir a curtida de um comentário para o usuário autenticado.
++exports.setCommentLike = async (req, res) => {
++  const { id, commentId } = req.params;
++  const userId = String(req.user.userId);
++  if (![id, commentId, userId].every((value) => mongoose.isObjectIdOrHexString(value))) {
++    return res.status(400).json({ success: false, message: 'Identificador inválido' });
++  }
++
++  try {
++    const update = req.method === 'PUT'
++      ? { $addToSet: { 'comentarios.$.likes': userId } }
++      : { $pull: { 'comentarios.$.likes': userId } };
++    const post = await Post.findOneAndUpdate(
++      { _id: id, 'comentarios._id': commentId },
++      update,
++      { new: true, projection: { comentarios: { $elemMatch: { _id: new mongoose.Types.ObjectId(commentId) } } } }
++    ).lean();
++
++    if (!post) {
++      return res.status(404).json({ success: false, message: 'Comentário não encontrado' });
++    }
++    return res.json({ success: true, likes: post.comentarios[0].likes || [] });
++  } catch (error) {
++    console.error('Erro ao atualizar curtida de comentário:', error);
++    return res.status(500).json({ success: false, message: 'Não foi possível atualizar a curtida' });
++  }
++};
++
+ // Adicionar comentário
+ exports.addComment = async (req, res) => {
+   try {
+@@ -408,7 +446,7 @@ exports.getUserPosts = async (req, res) => {
+ 
+     return res.json({
+       success: true,
+-      data: posts,
++      data: posts.map(withCommentLikes),
+       pagination: {
+         page,
+         limit,
+diff --git a/src/models/postModel.js b/src/models/postModel.js
+index 9cc2854..3c4f70b 100644
+--- a/src/models/postModel.js
++++ b/src/models/postModel.js
+@@ -14,6 +14,10 @@ const comentarioSchema = new mongoose.Schema({
+     required: true,
+     maxlength: 500
+   },
++  likes: {
++    type: [mongoose.Schema.Types.ObjectId],
++    default: []
++  },
+   data: {
+     type: Date,
+     default: Date.now
+diff --git a/src/routes/postRoutes.js b/src/routes/postRoutes.js
+index 6f2ee31..37dd347 100644
+--- a/src/routes/postRoutes.js
++++ b/src/routes/postRoutes.js
+@@ -122,4 +122,7 @@ router.post("/posts/:id/like", authenticate, postController.toggleLike);
+ // #swagger.responses[500] = { description: 'Erro ao adicionar comentário', schema: { $ref: '#/definitions/ErrorResponse' } }
+ router.post("/posts/:id/comment", authenticate, postController.addComment);
+ 
++router.put("/posts/:id/comment/:commentId/like", authenticate, postController.setCommentLike);
++router.delete("/posts/:id/comment/:commentId/like", authenticate, postController.setCommentLike);
++
+ module.exports = router;

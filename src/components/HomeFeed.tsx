@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -15,11 +15,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Heart, ImagePlus, MessageCircle, PawPrint, Pencil, Trash2, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Heart, ImagePlus, MessageCircle, PawPrint, Pencil, Trash2, X } from 'lucide-react-native';
 import { postsApi, getPostsErrorMessage } from '@/services/postsApi';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
-import { colors } from '@/theme/colors';
-import type { CommunityPost, PostCategory, PostImageUpload } from '@/types/posts';
+import { PostLayout } from '@/components/PostLayout';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
+import type { CommunityPost, PostCategory, PostComment, PostImageUpload } from '@/types/posts';
 
 const PAGE_SIZE = 10;
 const categories: Array<{ value: PostCategory; label: string }> = [
@@ -48,93 +49,312 @@ function formatDate(value: string) {
       });
 }
 
-function PostCard({
+function formatCommentAge(value: string, now: number) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return '';
+  const minutes = Math.floor((now - timestamp) / 60_000);
+  if (minutes < 1) return 'Agora mesmo';
+
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days >= 365) {
+    const years = Math.floor(days / 365);
+    return `Há ${years} ${years === 1 ? 'ano' : 'anos'}`;
+  }
+  if (days >= 30) {
+    const months = Math.floor(days / 30);
+    return `Há ${months} ${months === 1 ? 'mês' : 'meses'}`;
+  }
+  if (days) return `Há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+  if (hours) return `Há ${hours} ${hours === 1 ? 'hora' : 'horas'}`;
+  return `Há ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`;
+}
+
+function openAuthorProfile(authorId: string, currentUserId: string | null, name?: string) {
+  if (authorId === currentUserId) router.push('/(tabs)/perfil-profissional');
+  else router.push({
+    pathname: '/perfil-usuario',
+    params: { userId: authorId, nome: name?.trim() || undefined },
+  });
+}
+
+type CommentRowProps = {
+  comment: PostComment;
+  userId: string | null;
+  preview: boolean;
+  now: number;
+  onLike?: (commentId: string, liked: boolean) => Promise<void>;
+};
+
+function CommentRow({ comment, userId, preview, now, onLike }: CommentRowProps) {
+  const colors = useColors();
+  const styles = useStyles();
+  const [saving, setSaving] = useState(false);
+  const authorId = preview ? undefined : comment.userId?.trim();
+  const name = comment.nome?.trim() || 'Usuário';
+  const age = formatCommentAge(comment.data, now);
+  const likes = comment.likes;
+  const liked = !!userId && !!likes?.includes(userId);
+
+  async function changeLike() {
+    if (!onLike || saving) return;
+    setSaving(true);
+    try {
+      await onLike(comment._id, !liked);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={styles.comment}>
+      <View style={styles.commentBody}>
+        <Pressable
+          accessibilityRole={authorId ? 'link' : undefined}
+          accessibilityLabel={authorId ? `Ver perfil de ${name}` : undefined}
+          disabled={!authorId}
+          onPress={() => { if (authorId) openAuthorProfile(authorId, userId, name); }}
+          style={styles.commentAuthorLink}
+        >
+          <ProfileAvatar userId={authorId} currentUserId={userId} style={[styles.avatar, styles.commentAvatar]}>
+            <Text style={styles.commentInitial}>{name.charAt(0).toUpperCase()}</Text>
+          </ProfileAvatar>
+          <View style={styles.commentAuthorCopy}>
+            <Text style={styles.commentAuthor}>{name}</Text>
+            {!!age && <Text style={styles.commentAge}>{age}</Text>}
+          </View>
+        </Pressable>
+        <Text style={styles.commentText}>{comment.texto}</Text>
+      </View>
+      {onLike && userId && comment._id && Array.isArray(likes) && (
+        <Pressable
+          accessibilityRole="togglebutton"
+          accessibilityLabel={liked ? 'Descurtir comentário' : 'Curtir comentário'}
+          accessibilityState={{ checked: liked, disabled: saving }}
+          disabled={saving}
+          onPress={() => void changeLike()}
+          style={styles.commentLike}
+        >
+          <Heart size={17} color={liked ? colors.tone('#df4d62', "#ff899b") : colors.loginMuted} fill={liked ? colors.tone('#df4d62', "#ff899b") : 'none'} />
+          <Text style={[styles.actionText, liked && styles.likedText]}>{likes.length}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function CommentComposer({ label, draft, onChange, submitting, onSubmit }: {
+  label: string;
+  draft: string;
+  onChange: (value: string) => void;
+  submitting: boolean;
+  onSubmit: (text: string) => Promise<boolean>;
+}) {
+  const colors = useColors();
+  const styles = useStyles();
+  const text = draft.trim();
+
+  async function submit() {
+    if (text && !submitting && await onSubmit(text)) onChange('');
+  }
+
+  return (
+    <View style={styles.commentComposer}>
+      <TextInput
+        accessibilityLabel={label}
+        placeholder={label}
+        placeholderTextColor={colors.textMuted}
+        style={styles.commentInput}
+        value={draft}
+        onChangeText={onChange}
+        editable={!submitting}
+        maxLength={500}
+        multiline
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Enviar"
+        disabled={!text || submitting}
+        onPress={() => void submit()}
+        style={styles.sendButton}
+      >
+        {submitting
+          ? <ActivityIndicator size="small" color={colors.white} />
+          : <Text style={styles.sendText}>Enviar</Text>}
+      </Pressable>
+    </View>
+  );
+}
+
+function CommentThread({ replies, submitting, onReply, ...row }: CommentRowProps & {
+  replies: PostComment[];
+  submitting: boolean;
+  onReply?: (text: string) => Promise<boolean>;
+}) {
+  const colors = useColors();
+  const styles = useStyles();
+  const [expanded, setExpanded] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [draft, setDraft] = useState('');
+  const count = replies.length;
+  const toggleLabel = `${expanded ? 'Ocultar' : 'Ver'} ${count} ${count === 1 ? 'resposta' : 'respostas'}`;
+  const ExpandIcon = expanded ? ChevronUp : ChevronDown;
+
+  async function submitReply(text: string) {
+    if (!onReply || !await onReply(text)) return false;
+    setReplying(false);
+    setExpanded(true);
+    return true;
+  }
+
+  return (
+    <View style={styles.commentThread}>
+      <CommentRow {...row} />
+      {(!!onReply || count > 0) && (
+        <View style={styles.threadActions}>
+          {!!onReply && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={replying ? 'Cancelar resposta' : `Responder a ${row.comment.nome?.trim() || 'Usuário'}`}
+              accessibilityState={{ expanded: replying }}
+              disabled={submitting}
+              onPress={() => setReplying(!replying)}
+              style={styles.threadButton}
+            >
+              <Text style={styles.threadButtonText}>{replying ? 'Cancelar' : 'Responder'}</Text>
+            </Pressable>
+          )}
+          {count > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={toggleLabel}
+              accessibilityState={{ expanded }}
+              onPress={() => setExpanded(!expanded)}
+              style={styles.threadButton}
+            >
+              <ExpandIcon size={15} color={colors.action} />
+              <Text style={styles.threadButtonText}>{toggleLabel}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {(replying || (expanded && count > 0)) && (
+        <View style={styles.threadReplies}>
+          {expanded && replies.map((reply) => <CommentRow key={reply._id} {...row} comment={reply} />)}
+          {replying && (
+            <CommentComposer
+              label="Escreva uma resposta..."
+              draft={draft}
+              onChange={setDraft}
+              submitting={submitting}
+              onSubmit={submitReply}
+            />
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function groupCommentThreads(comments: PostComment[]) {
+  const threads = new Map<string, PostComment[]>();
+  for (const comment of comments) {
+    if (comment._id && !comment.parentId) threads.set(comment._id, []);
+  }
+  const roots = comments.filter((comment) => {
+    const replies = comment.parentId ? threads.get(comment.parentId) : undefined;
+    if (replies) replies.push(comment);
+    return !replies;
+  });
+  return roots.map((comment) => ({ comment, replies: threads.get(comment._id) ?? [] }));
+}
+
+export function PostCard({
   post,
   userId,
   liking,
   commenting,
   onLike,
   onComment,
+  onCommentLike,
   onEdit,
   onDelete,
+  preview = false,
 }: {
   post: CommunityPost;
   userId: string | null;
   liking: boolean;
   commenting: boolean;
   onLike: () => void;
-  onComment: (text: string) => Promise<boolean>;
-  onEdit: () => void;
-  onDelete: () => void;
+  onComment: (text: string, parentId?: string) => Promise<boolean>;
+  onCommentLike?: (commentId: string, liked: boolean) => Promise<void>;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  preview?: boolean;
 }) {
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const colors = useColors();
+  const styles = useStyles();
+  const [commentsOpen, setCommentsOpen] = useState(preview);
   const [commentText, setCommentText] = useState('');
+  const [commentClock, setCommentClock] = useState(Date.now());
+  const hasComments = post.comentarios.length > 0;
+
+  useEffect(() => {
+    if (!commentsOpen || !hasComments) return;
+    setCommentClock(Date.now());
+    const timer = setInterval(() => setCommentClock(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [commentsOpen, hasComments]);
   const liked = !!userId && post.likes.some((id) => String(id) === String(userId));
   const category = categories.find((item) => item.value === post.categoria);
 
-  async function submitComment() {
-    const text = commentText.trim();
-    if (!text || commenting) return;
-    if (await onComment(text)) setCommentText('');
-  }
+  const header = (
+    <View style={styles.postHeader}>
+      <Pressable
+        accessibilityRole={preview ? undefined : 'link'}
+        accessibilityLabel={preview ? undefined : `Ver perfil de ${post.autor?.nome || 'Usuário'}`}
+        disabled={preview || !post.autor?.userId}
+        onPress={() => openAuthorProfile(String(post.autor.userId), userId, post.autor.nome)}
+        style={styles.authorLink}
+      >
+        <ProfileAvatar userId={preview ? undefined : post.autor?.userId} currentUserId={userId} style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {(post.autor?.nome || 'U').trim().charAt(0).toUpperCase()}
+          </Text>
+        </ProfileAvatar>
+        <View style={styles.authorInfo}>
+          <Text style={styles.author}>{post.autor?.nome || 'Usuário'}</Text>
+          <Text style={styles.date}>{formatDate(post.createdAt)}</Text>
+        </View>
+      </Pressable>
+      {category && post.categoria !== 'outros' ? (
+        <View style={styles.tag}>
+          <Text style={styles.tagText}>{category.label}</Text>
+        </View>
+      ) : null}
+      {onEdit && onDelete && userId && String(post.autor?.userId) === String(userId) ? (
+        <View style={styles.ownerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Editar publicação"
+            onPress={onEdit}
+          >
+            <Pencil size={18} color={colors.textMuted} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Excluir publicação"
+            onPress={onDelete}
+          >
+            <Trash2 size={18} color={colors.error} />
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
 
   return (
-    <View style={styles.card}>
-      <View style={styles.postHeader}>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Ver perfil de ${post.autor?.nome || 'Usuário'}`}
-          disabled={!post.autor?.userId}
-          onPress={() => {
-            if (String(post.autor.userId) === userId) router.push('/(tabs)/perfil-profissional');
-            else router.push({
-              pathname: '/perfil-usuario',
-              params: { userId: post.autor.userId },
-            });
-          }}
-          style={styles.authorLink}
-        >
-          <ProfileAvatar userId={post.autor?.userId} currentUserId={userId} style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(post.autor?.nome || 'U').trim().charAt(0).toUpperCase()}
-            </Text>
-          </ProfileAvatar>
-          <View style={styles.authorInfo}>
-            <Text style={styles.author}>{post.autor?.nome || 'Usuário'}</Text>
-            <Text style={styles.date}>{formatDate(post.createdAt)}</Text>
-          </View>
-        </Pressable>
-        {category && post.categoria !== 'outros' ? (
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>{category.label}</Text>
-          </View>
-        ) : null}
-        {userId && String(post.autor?.userId) === String(userId) ? (
-          <View style={styles.ownerActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Editar publicação"
-              onPress={onEdit}
-            >
-              <Pencil size={18} color={colors.textMuted} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Excluir publicação"
-              onPress={onDelete}
-            >
-              <Trash2 size={18} color={colors.error} />
-            </Pressable>
-          </View>
-        ) : null}
-      </View>
-
-      <Text style={styles.postTitle}>{post.titulo}</Text>
-      {!!post.descricao && <Text style={styles.description}>{post.descricao}</Text>}
-      {!!post.imagem?.url && (
-        <Image source={{ uri: post.imagem.url }} style={styles.postImage} resizeMode="cover" />
-      )}
-
+    <PostLayout post={post} header={header}>
       <View style={styles.counts}>
         <Text style={styles.countText}>
           {post.likes.length} {post.likes.length === 1 ? 'curtida' : 'curtidas'}
@@ -156,8 +376,8 @@ function PostCard({
           ) : (
             <Heart
               size={19}
-              color={liked ? '#df4d62' : colors.loginMuted}
-              fill={liked ? '#df4d62' : 'transparent'}
+              color={liked ? colors.tone('#df4d62', "#ff899b") : colors.loginMuted}
+              fill={liked ? colors.tone('#df4d62', "#ff899b") : 'transparent'}
             />
           )}
           <Text style={[styles.actionText, liked && styles.likedText]}>
@@ -170,7 +390,7 @@ function PostCard({
           style={styles.action}
         >
           <MessageCircle size={19} color={colors.loginMuted} />
-          <Text style={styles.actionText}>Comentar</Text>
+          <Text style={styles.actionText}>{commentsOpen && preview ? 'Ocultar comentários' : 'Comentar'}</Text>
         </Pressable>
       </View>
 
@@ -179,44 +399,38 @@ function PostCard({
           {post.comentarios.length === 0 ? (
             <Text style={styles.emptyComments}>Seja o primeiro a comentar.</Text>
           ) : (
-            post.comentarios.map((comment, index) => (
-              <View key={comment._id || `${post._id}-${index}`} style={styles.comment}>
-                <Text style={styles.commentAuthor}>{comment.nome}</Text>
-                <Text style={styles.commentText}>{comment.texto}</Text>
-              </View>
+            groupCommentThreads(post.comentarios).map(({ comment, replies }, index) => (
+              <CommentThread
+                key={comment._id || `${post._id}-${index}`}
+                comment={comment}
+                userId={userId}
+                preview={preview}
+                now={commentClock}
+                onLike={onCommentLike}
+                replies={replies}
+                submitting={commenting}
+                onReply={!preview && userId && comment._id && comment.parentId === null
+                  ? (text) => onComment(text, comment._id)
+                  : undefined}
+              />
             ))
           )}
-          <View style={styles.commentComposer}>
-            <TextInput
-              accessibilityLabel="Escreva um comentário"
-              style={styles.commentInput}
-              placeholder="Escreva um comentário..."
-              placeholderTextColor={colors.textMuted}
-              value={commentText}
-              onChangeText={setCommentText}
-              maxLength={500}
-              multiline
-            />
-            <Pressable
-              accessibilityRole="button"
-              disabled={!commentText.trim() || commenting}
-              onPress={() => void submitComment()}
-              style={styles.sendButton}
-            >
-              {commenting ? (
-                <ActivityIndicator size="small" color={colors.white} />
-              ) : (
-                <Text style={styles.sendText}>Enviar</Text>
-              )}
-            </Pressable>
-          </View>
+          <CommentComposer
+            label="Escreva um comentário..."
+            draft={commentText}
+            onChange={setCommentText}
+            submitting={commenting}
+            onSubmit={onComment}
+          />
         </View>
       )}
-    </View>
+    </PostLayout>
   );
 }
 
 export function HomeFeed({ authorName, userId }: { authorName: string; userId: string | null }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -399,11 +613,24 @@ export function HomeFeed({ authorName, userId }: { authorName: string; userId: s
     }
   }
 
-  async function addComment(postId: string, text: string): Promise<boolean> {
+  async function setCommentLike(postId: string, commentId: string, liked: boolean) {
+    try {
+      const likes = await postsApi.setCommentLike(postId, commentId, liked);
+      setPosts((current) => current.map((post) => post._id === postId
+        ? { ...post, comentarios: post.comentarios.map((comment) => comment._id === commentId
+          ? { ...comment, likes }
+          : comment) }
+        : post));
+    } catch (error) {
+      showError(getPostsErrorMessage(error));
+    }
+  }
+
+  async function addComment(postId: string, text: string, parentId?: string): Promise<boolean> {
     if (commentingId) return false;
     setCommentingId(postId);
     try {
-      const comment = await postsApi.addComment(postId, text, authorName);
+      const comment = await postsApi.addComment(postId, text, authorName, parentId);
       setPosts((current) =>
         current.map((item) =>
           item._id === postId ? { ...item, comentarios: [...item.comentarios, comment] } : item,
@@ -462,7 +689,8 @@ export function HomeFeed({ authorName, userId }: { authorName: string; userId: s
           liking={likingId === post._id}
           commenting={commentingId === post._id}
           onLike={() => void toggleLike(post)}
-          onComment={(text) => addComment(post._id, text)}
+          onComment={(text, parentId) => addComment(post._id, text, parentId)}
+          onCommentLike={(commentId, liked) => setCommentLike(post._id, commentId, liked)}
           onEdit={() => openEditPost(post)}
           onDelete={() => confirmDelete(post)}
         />
@@ -597,10 +825,10 @@ export function HomeFeed({ authorName, userId }: { authorName: string; userId: s
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   feed: { gap: 14 },
   createCard: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 15,
     padding: 13,
     flexDirection: 'row',
@@ -612,7 +840,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -638,13 +866,6 @@ const styles = StyleSheet.create({
   },
   errorText: { color: colors.errorText, fontSize: 13 },
   retryText: { color: colors.action, fontWeight: '700' },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-    elevation: 2,
-  },
   postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   authorLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   avatar: {
@@ -661,38 +882,54 @@ const styles = StyleSheet.create({
   author: { color: colors.textDark, fontWeight: '800' },
   date: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
   tag: {
-    backgroundColor: '#e3f6e9',
+    backgroundColor: colors.tone('#e3f6e9', colors.tabsBackground),
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 15,
   },
-  tagText: { color: colors.brandPanel, fontSize: 11, fontWeight: '700' },
-  postTitle: { color: colors.textDark, fontSize: 17, fontWeight: '800' },
-  description: { color: colors.loginMuted, lineHeight: 20, fontSize: 14 },
-  postImage: { width: '100%', height: 250, borderRadius: 10 },
+  tagText: { color: colors.brandText, fontSize: 11, fontWeight: '700' },
   counts: { flexDirection: 'row', justifyContent: 'space-between' },
   countText: { color: colors.textMuted, fontSize: 12 },
   actions: {
     borderTopWidth: 1,
-    borderTopColor: '#edf0ed',
+    borderTopColor: colors.tone('#edf0ed', colors.border),
     paddingTop: 10,
     flexDirection: 'row',
     justifyContent: 'space-around',
   },
   action: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 5 },
   actionText: { color: colors.loginMuted, fontWeight: '700', fontSize: 13 },
-  likedText: { color: '#df4d62' },
-  comments: { gap: 9, borderTopWidth: 1, borderTopColor: '#edf0ed', paddingTop: 12 },
+  likedText: { color: colors.tone('#df4d62', "#ff899b") },
+  comments: { gap: 9, borderTopWidth: 1, borderTopColor: colors.tone('#edf0ed', colors.border), paddingTop: 12 },
   emptyComments: { color: colors.textMuted, fontSize: 12 },
-  comment: { backgroundColor: '#f1f4f1', borderRadius: 12, padding: 10 },
+  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: colors.tone('#f1f4f1', colors.tabsBackground), borderRadius: 12, paddingHorizontal: 10, paddingBottom: 10 },
+  commentBody: { flex: 1 },
+  commentAuthorLink: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  commentAvatar: { width: 30, height: 30, borderRadius: 15 },
+  commentInitial: { color: colors.white, fontSize: 13, fontWeight: '800' },
+  commentLike: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 44, minHeight: 44 },
   commentAuthor: { color: colors.textDark, fontWeight: '800', fontSize: 12 },
-  commentText: { color: colors.loginMuted, fontSize: 13, marginTop: 3 },
+  commentAuthorCopy: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: 6,
+    paddingVertical: 4,
+  },
+  commentAge: { color: colors.textMuted, fontSize: 10 },
+  commentText: { color: colors.loginMuted, fontSize: 13, marginLeft: 38 },
+  commentThread: { gap: 4 },
+  threadActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, marginLeft: 16 },
+  threadButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  threadButtonText: { color: colors.action, fontSize: 12, fontWeight: '700' },
+  threadReplies: { marginLeft: 18, borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: 10, gap: 8 },
   commentComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   commentInput: {
     flex: 1,
     minHeight: 42,
     maxHeight: 100,
-    backgroundColor: '#f1f4f1',
+    backgroundColor: colors.tone('#f1f4f1', colors.tabsBackground),
     borderRadius: 18,
     paddingHorizontal: 13,
     paddingVertical: 8,
@@ -703,17 +940,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 13,
     borderRadius: 15,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
   },
   sendText: { color: colors.white, fontWeight: '800', fontSize: 12 },
   moreButton: {
     borderRadius: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     padding: 14,
     alignItems: 'center',
   },
   moreText: { color: colors.action, fontWeight: '800' },
-  modalPage: { flex: 1, backgroundColor: colors.white },
+  modalPage: { flex: 1, backgroundColor: colors.surface },
   modalContent: { padding: 20, gap: 16 },
   modalHeader: {
     flexDirection: 'row',
@@ -746,7 +983,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  categoryButtonActive: { backgroundColor: colors.action, borderColor: colors.action },
+  categoryButtonActive: { backgroundColor: colors.actionFill, borderColor: colors.action },
   categoryButtonText: { color: colors.textDark, fontSize: 12 },
   categoryButtonTextActive: { color: colors.white, fontWeight: '700' },
   photoButton: {
@@ -763,10 +1000,10 @@ const styles = StyleSheet.create({
   removePhoto: { color: colors.error, marginTop: 8, fontWeight: '700' },
   publishButton: {
     borderRadius: 10,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     padding: 15,
     alignItems: 'center',
   },
   disabledButton: { backgroundColor: colors.actionDisabled },
   publishText: { color: colors.white, fontWeight: '800' },
-});
+}));

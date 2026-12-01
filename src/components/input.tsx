@@ -6,7 +6,7 @@ import {
   TextInputProps,
 } from "react-native";
 import { useState } from "react";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 import React from "react";
 
 type InputProps = TextInputProps & {
@@ -18,6 +18,8 @@ type InputProps = TextInputProps & {
 // suporte opcional a label + mensagem de erro para replicar o formulário
 // de cadastro do Next.js (.form-field label / .form-field span).
 export function Input({ label, error, style, ...rest }: InputProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
 
   return (
@@ -46,7 +48,7 @@ export function Input({ label, error, style, ...rest }: InputProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   wrapper: {
     gap: 7,
   },
@@ -64,7 +66,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingLeft: 14,
     color: colors.textDark,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   inputFocused: {
     borderColor: colors.inputFocus,
@@ -77,4 +79,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
-});
+}));

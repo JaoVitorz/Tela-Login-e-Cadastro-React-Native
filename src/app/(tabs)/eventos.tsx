@@ -2,7 +2,7 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import React from "react";
 import { CalendarDays, MapPin } from "lucide-react-native";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 const events = [
   {
     title: "Feira de adoção",
@@ -16,6 +16,8 @@ const events = [
   },
 ];
 export default function EventsScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Eventos e campanhas</Text>
@@ -40,13 +42,13 @@ export default function EventsScreen() {
     </ScrollView>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, gap: 13 },
   heading: { fontSize: 25, fontWeight: "800", color: colors.textDark },
   subtitle: { color: colors.textMuted, marginBottom: 8 },
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 15,
     flexDirection: "row",
@@ -60,7 +62,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 12,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -68,4 +70,4 @@ const styles = StyleSheet.create({
   title: { fontWeight: "800", fontSize: 17, color: colors.textDark },
   date: { color: colors.loginMuted },
   place: { flexDirection: "row", gap: 5, alignItems: "center" },
-});
+}));

@@ -7,6 +7,8 @@ export interface PostComment {
   nome: string;
   texto: string;
   data: string;
+  parentId?: string | null;
+  likes?: string[];
 }
 
 export interface CommunityPost {

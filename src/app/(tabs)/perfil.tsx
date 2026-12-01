@@ -12,9 +12,11 @@ import { useNavigation } from "expo-router";
 import { LogOut, UserRound } from "lucide-react-native";
 import { authApi } from "@/services/api";
 import { tokenStorage } from "@/services/tokenStorage";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 
 export default function ProfileScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const rootNavigation = useNavigation("/");
   const [name, setName] = useState("Sua conta");
   const [email, setEmail] = useState("");
@@ -68,7 +70,7 @@ export default function ProfileScreen() {
     </View>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: colors.background,
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
   },
   email: { color: colors.textMuted, marginTop: 6 },
   info: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 18,
     marginTop: 32,
@@ -109,4 +111,4 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   logoutText: { color: colors.error, fontWeight: "700" },
-});
+}));

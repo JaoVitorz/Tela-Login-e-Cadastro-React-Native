@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -18,19 +18,19 @@ import {
 import { Href, router, useFocusEffect, useNavigation } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
-  ArrowLeft,
   BriefcaseBusiness,
   CalendarDays,
   Camera,
   CheckCircle2,
   LogOut,
   Mail,
-  Menu,
+  Moon,
   MapPin,
   Pencil,
   Phone,
   RefreshCcw,
   Share2,
+  Sun,
   Trash2,
   UserRound,
   X,
@@ -39,11 +39,13 @@ import {
   FileText,
   LockKeyhole,
 } from 'lucide-react-native';
+import { HeaderActions } from '@/components/HeaderActions';
 import { Input } from '@/components/input';
 import { authApi, extractApiErrorMessage } from '@/services/api';
 import { eventsApi } from '@/services/eventsApi';
 import { getProfileErrorMessage, profileApi } from '@/services/profileApi';
 import { getCommunityProfile } from '@/services/communityProfileApi';
+import { directChatApi } from '@/services/directChatApi';
 import { ProfilePosts } from '@/components/ProfilePosts';
 import {
   getStoredProfileCover,
@@ -56,7 +58,7 @@ import {
   setProfilePhoto,
 } from '@/services/profilePhotoStore';
 import { tokenStorage } from '@/services/tokenStorage';
-import { colors } from '@/theme/colors';
+import { defineStyles, useAppTheme, useColors } from '@/theme/ThemeProvider';
 import type { PetEvent } from '@/types/events';
 import type { ProfessionalProfile, ProfessionalProfileUpdate } from '@/types/profile';
 
@@ -122,6 +124,8 @@ function initials(name: string) {
 }
 
 function EventPreview({ event }: { event: PetEvent }) {
+  const colors = useColors();
+  const styles = useStyles();
   const start = new Date(event.startDate);
   return (
     <Pressable
@@ -157,9 +161,15 @@ function EventPreview({ event }: { event: PetEvent }) {
   );
 }
 
-export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
+export function ProfileScreen({ userId: viewedUserId, directoryName }: { userId?: string; directoryName?: string }) {
+  const { mode, setMode } = useAppTheme();
+  const isDark = mode === 'dark';
+  const ThemeIcon = isDark ? Sun : Moon;
+  const colors = useColors();
+  const styles = useStyles();
   const isOwnProfile = viewedUserId === undefined;
   const requestVersion = useRef(0);
+  const navigation = useNavigation();
   const rootNavigation = useNavigation('/');
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [createdEvents, setCreatedEvents] = useState<PetEvent[]>([]);
@@ -183,6 +193,14 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deletionError, setDeletionError] = useState('');
 
+  useLayoutEffect(() => {
+    if (isOwnProfile) {
+      navigation.setOptions({
+        headerRight: () => <HeaderActions onOpenAccountMenu={() => setAccountMenuOpen(true)} />,
+      });
+    }
+  }, [isOwnProfile, navigation]);
+
   const loadProfile = useCallback(
     async (refresh = false) => {
       const version = ++requestVersion.current;
@@ -192,7 +210,21 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
       try {
         if (!isOwnProfile) {
           const [profileResult, eventsResult] = await Promise.allSettled([
-            getCommunityProfile(viewedUserId),
+            getCommunityProfile(viewedUserId).then(async (result) => {
+              if (result?.profile.nome?.trim() || !directoryName) return result;
+              try {
+                const users = await directChatApi.users(directoryName);
+                const user = users.find(item => item.id === viewedUserId);
+                const nome = user?.name?.trim() || user?.nome?.trim();
+                return nome ? {
+                  profile: { ...result?.profile, userId: viewedUserId, nome },
+                  detailsAvailable: result?.detailsAvailable ?? false,
+                } : result;
+              } catch (error) {
+                if (result) return result;
+                throw error;
+              }
+            }),
             eventsApi.list({ limit: 100 }),
           ]);
           if (version !== requestVersion.current) return;
@@ -253,7 +285,7 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
         setProfile({
           ...(professional || {}),
           userId,
-          nome: user.nome || professional?.nome || 'Sua conta',
+          nome: user.nome?.trim() || professional?.nome?.trim() || 'Sua conta',
           email: user.email || '',
           foto_perfil: resolvedPhoto,
           authType: user.tipo,
@@ -272,7 +304,7 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
         }
       }
     },
-    [isOwnProfile, viewedUserId],
+    [directoryName, isOwnProfile, viewedUserId],
   );
 
   useFocusEffect(
@@ -532,6 +564,122 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
     }
   }
 
+  const accountDialogs = isOwnProfile && (
+    <>
+    <Modal
+      visible={accountMenuOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={() => setAccountMenuOpen(false)}
+    >
+      <Pressable style={styles.accountMenuBackdrop} onPress={() => setAccountMenuOpen(false)}>
+        <Pressable style={styles.accountMenu} onPress={(event) => event.stopPropagation()}>
+          <Text style={[styles.accountMenuText, { padding: 12, color: colors.textMuted }]}>
+            Minha conta
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.accountMenuItem}
+            onPress={() => {
+              setMode(isDark ? 'light' : 'dark');
+              setAccountMenuOpen(false);
+            }}
+          >
+            <ThemeIcon size={20} color={colors.brandText} />
+            <Text style={styles.accountMenuText}>{isDark ? 'Ativar modo claro' : 'Ativar modo escuro'}</Text>
+          </Pressable>
+          {[
+            { label: 'Segurança e MFA', route: '/seguranca', Icon: ShieldCheck },
+            { label: 'Perguntas frequentes (FAQ)', route: '/faq', Icon: CircleHelp },
+            { label: 'Políticas e normas', route: '/politicas', Icon: FileText },
+            { label: 'Privacidade e LGPD', route: '/privacidade', Icon: LockKeyhole },
+          ].map(({ label, route, Icon }) => (
+            <Pressable
+              key={route}
+              accessibilityRole="button"
+              style={styles.accountMenuItem}
+              onPress={() => {
+                setAccountMenuOpen(false);
+                router.push(route as Href);
+              }}
+            >
+              <Icon size={20} color={colors.brandText} />
+              <Text style={styles.accountMenuText}>{label}</Text>
+            </Pressable>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            style={styles.accountMenuItem}
+            onPress={() => {
+              setAccountMenuOpen(false);
+              confirmLogout();
+            }}
+          >
+            <LogOut size={20} color={colors.textDark} />
+            <Text style={styles.accountMenuText}>Sair da conta</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.accountMenuItem}
+            onPress={() => {
+              setAccountMenuOpen(false);
+              setDeletionError('');
+              setConfirmingDeletion(true);
+            }}
+          >
+            <Trash2 size={20} color={colors.error} />
+            <Text style={styles.deleteAccountText}>Excluir conta permanentemente</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+
+    <Modal
+      visible={confirmingDeletion}
+      transparent
+      animationType="fade"
+      onRequestClose={() => {
+        if (!deletingAccount) setConfirmingDeletion(false);
+      }}
+    >
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>Excluir conta permanentemente?</Text>
+          <Text style={styles.deletionDescription}>
+            Sua conta será excluída permanentemente. Esta ação não pode ser desfeita.
+          </Text>
+          {!!deletionError && (
+            <Text accessibilityRole="alert" style={styles.deleteAccountText}>
+              {deletionError}
+            </Text>
+          )}
+          <View style={styles.modalActions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={deletingAccount}
+              style={styles.accountMenuItem}
+              onPress={() => setConfirmingDeletion(false)}
+            >
+              <Text style={styles.accountMenuText}>Cancelar</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={deletingAccount}
+              style={styles.accountMenuItem}
+              onPress={() => void deleteAccount()}
+            >
+              {deletingAccount && <ActivityIndicator size="small" color={colors.error} />}
+              <Text style={styles.deleteAccountText}>
+                {deletingAccount ? 'Excluindo…' : 'Excluir permanentemente'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    </>
+  );
+
   if (loading)
     return (
       <View style={styles.center}>
@@ -539,6 +687,7 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
         <Text style={styles.loadingText}>
           Carregando {isOwnProfile ? 'seu perfil' : 'perfil'}...
         </Text>
+        {accountDialogs}
       </View>
     );
   if (error || !profile)
@@ -555,6 +704,7 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
             <Text style={styles.retryText}>Voltar ao feed</Text>
           </Pressable>
         )}
+        {accountDialogs}
       </View>
     );
 
@@ -578,29 +728,6 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
           />
         }
       >
-        <View style={styles.topBar}>
-          {!isOwnProfile && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Voltar ao feed"
-              style={styles.iconButton}
-              onPress={backToFeed}
-            >
-              <ArrowLeft size={22} color={colors.textDark} />
-            </Pressable>
-          )}
-          <Text style={styles.brand}>PetJoyful</Text>
-          {isOwnProfile && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Abrir menu da conta"
-              style={styles.iconButton}
-              onPress={() => setAccountMenuOpen(true)}
-            >
-              <Menu size={22} color={colors.textDark} />
-            </Pressable>
-          )}
-        </View>
         {!!profileWarning && (
           <Text
             accessibilityRole="alert"
@@ -960,109 +1087,9 @@ export function ProfileScreen({ userId: viewedUserId }: { userId?: string }) {
         )}
       </ScrollView>
 
+      {accountDialogs}
       {isOwnProfile && (
         <>
-          <Modal
-            visible={accountMenuOpen}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setAccountMenuOpen(false)}
-          >
-            <Pressable style={styles.accountMenuBackdrop} onPress={() => setAccountMenuOpen(false)}>
-              <Pressable style={styles.accountMenu} onPress={(event) => event.stopPropagation()}>
-                <Text style={[styles.accountMenuText, { padding: 12, color: colors.textMuted }]}>
-                  Minha conta
-                </Text>
-                {[
-                  { label: 'Segurança e MFA', route: '/seguranca', Icon: ShieldCheck },
-                  { label: 'Perguntas frequentes (FAQ)', route: '/faq', Icon: CircleHelp },
-                  { label: 'Políticas e normas', route: '/politicas', Icon: FileText },
-                  { label: 'Privacidade e LGPD', route: '/privacidade', Icon: LockKeyhole },
-                ].map(({ label, route, Icon }) => (
-                  <Pressable
-                    key={route}
-                    accessibilityRole="button"
-                    style={styles.accountMenuItem}
-                    onPress={() => {
-                      setAccountMenuOpen(false);
-                      router.push(route as Href);
-                    }}
-                  >
-                    <Icon size={20} color={colors.brandPanel} />
-                    <Text style={styles.accountMenuText}>{label}</Text>
-                  </Pressable>
-                ))}
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.accountMenuItem}
-                  onPress={() => {
-                    setAccountMenuOpen(false);
-                    confirmLogout();
-                  }}
-                >
-                  <LogOut size={20} color={colors.textDark} />
-                  <Text style={styles.accountMenuText}>Sair da conta</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.accountMenuItem}
-                  onPress={() => {
-                    setAccountMenuOpen(false);
-                    setDeletionError('');
-                    setConfirmingDeletion(true);
-                  }}
-                >
-                  <Trash2 size={20} color={colors.error} />
-                  <Text style={styles.deleteAccountText}>Excluir conta permanentemente</Text>
-                </Pressable>
-              </Pressable>
-            </Pressable>
-          </Modal>
-
-          <Modal
-            visible={confirmingDeletion}
-            transparent
-            animationType="fade"
-            onRequestClose={() => {
-              if (!deletingAccount) setConfirmingDeletion(false);
-            }}
-          >
-            <View style={styles.modalBackdrop}>
-              <View style={styles.modalCard}>
-                <Text style={styles.modalTitle}>Excluir conta permanentemente?</Text>
-                <Text style={styles.deletionDescription}>
-                  Sua conta será excluída permanentemente. Esta ação não pode ser desfeita.
-                </Text>
-                {!!deletionError && (
-                  <Text accessibilityRole="alert" style={styles.deleteAccountText}>
-                    {deletionError}
-                  </Text>
-                )}
-                <View style={styles.modalActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={deletingAccount}
-                    style={styles.accountMenuItem}
-                    onPress={() => setConfirmingDeletion(false)}
-                  >
-                    <Text style={styles.accountMenuText}>Cancelar</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={deletingAccount}
-                    style={styles.accountMenuItem}
-                    onPress={() => void deleteAccount()}
-                  >
-                    {deletingAccount && <ActivityIndicator size="small" color={colors.error} />}
-                    <Text style={styles.deleteAccountText}>
-                      {deletingAccount ? 'Excluindo…' : 'Excluir permanentemente'}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-          </Modal>
-
           <Modal
             visible={editing}
             transparent
@@ -1217,7 +1244,7 @@ function backToFeed() {
   else router.replace('/(tabs)');
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   accountMenuBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,.25)',
@@ -1226,7 +1253,7 @@ const styles = StyleSheet.create({
     paddingTop: 58,
   },
   accountMenu: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 8,
     maxWidth: '100%',
@@ -1243,27 +1270,8 @@ const styles = StyleSheet.create({
   accountMenuText: { color: colors.textDark, fontWeight: '600' },
   deleteAccountText: { color: colors.error, fontWeight: '700', flexShrink: 1 },
   deletionDescription: { color: colors.textMuted, lineHeight: 22, marginVertical: 16 },
-  page: { flex: 1, backgroundColor: '#eef1f4' },
+  page: { flex: 1, backgroundColor: colors.tone('#eef1f4', colors.background) },
   content: { paddingBottom: 32 },
-  topBar: {
-    height: 54,
-    backgroundColor: colors.white,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e7e9ec',
-  },
-  brand: { fontSize: 23, fontWeight: '900', color: colors.brandPanel },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#edf0f2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cover: {
     height: 172,
     backgroundColor: colors.brandPanel,
@@ -1334,7 +1342,7 @@ const styles = StyleSheet.create({
   },
   coverSubtitle: { color: colors.whiteSoft, fontSize: 12, marginTop: 6 },
   identity: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     paddingHorizontal: 18,
     paddingBottom: 18,
@@ -1343,7 +1351,7 @@ const styles = StyleSheet.create({
     width: 126,
     height: 126,
     borderRadius: 63,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     padding: 5,
     marginTop: -58,
     elevation: 6,
@@ -1367,7 +1375,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 3,
@@ -1400,7 +1408,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 43,
     borderRadius: 9,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     flexDirection: 'row',
     gap: 7,
     alignItems: 'center',
@@ -1411,7 +1419,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 43,
     borderRadius: 9,
-    backgroundColor: '#e8ebee',
+    backgroundColor: colors.tone('#e8ebee', colors.tabsBackground),
     flexDirection: 'row',
     gap: 7,
     alignItems: 'center',
@@ -1419,7 +1427,7 @@ const styles = StyleSheet.create({
   },
   shareText: { color: colors.textDark, fontWeight: '800', fontSize: 13 },
   stats: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     marginTop: 8,
     paddingVertical: 15,
     flexDirection: 'row',
@@ -1434,14 +1442,14 @@ const styles = StyleSheet.create({
     marginTop: 3,
     textAlign: 'center',
   },
-  statDivider: { height: 34, width: 1, backgroundColor: '#e1e4e7' },
+  statDivider: { height: 34, width: 1, backgroundColor: colors.tone('#e1e4e7', colors.tabsBackground) },
   tabs: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     marginTop: 8,
     paddingHorizontal: 10,
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e3e6',
+    borderBottomColor: colors.tone('#e0e3e6', colors.border),
   },
   tab: {
     flex: 1,
@@ -1454,7 +1462,7 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 12, color: colors.textMuted, fontWeight: '800' },
   tabTextActive: { color: colors.action },
   tabContent: { gap: 9 },
-  card: { backgroundColor: colors.white, marginTop: 9, padding: 16, gap: 13 },
+  card: { backgroundColor: colors.surface, marginTop: 9, padding: 16, gap: 13 },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1483,7 +1491,7 @@ const styles = StyleSheet.create({
   secondaryFullButton: {
     height: 40,
     borderRadius: 8,
-    backgroundColor: '#e8ebee',
+    backgroundColor: colors.tone('#e8ebee', colors.tabsBackground),
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -1495,12 +1503,12 @@ const styles = StyleSheet.create({
   },
   eventCard: {
     borderWidth: 1,
-    borderColor: '#e1e5e2',
+    borderColor: colors.tone('#e1e5e2', colors.border),
     borderRadius: 12,
     overflow: 'hidden',
     flexDirection: 'row',
     minHeight: 92,
-    backgroundColor: '#fbfcfb',
+    backgroundColor: colors.tone('#fbfcfb', colors.surface),
   },
   eventImage: { width: 104, height: '100%', minHeight: 92 },
   eventImageFallback: {
@@ -1534,7 +1542,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   createButton: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     borderRadius: 18,
     paddingHorizontal: 17,
     paddingVertical: 9,
@@ -1542,7 +1550,7 @@ const styles = StyleSheet.create({
   },
   createText: { color: colors.white, fontWeight: '800', fontSize: 12 },
   smallCreateButton: {
-    backgroundColor: '#e5f7ea',
+    backgroundColor: colors.tone('#e5f7ea', colors.tabsBackground),
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 16,
@@ -1557,11 +1565,11 @@ const styles = StyleSheet.create({
     marginTop: 5,
     paddingBottom: 7,
     borderBottomWidth: 1,
-    borderBottomColor: '#edf0ed',
+    borderBottomColor: colors.tone('#edf0ed', colors.border),
   },
   center: {
     flex: 1,
-    backgroundColor: '#eef1f4',
+    backgroundColor: colors.tone('#eef1f4', colors.background),
     alignItems: 'center',
     justifyContent: 'center',
     padding: 28,
@@ -1576,7 +1584,7 @@ const styles = StyleSheet.create({
   },
   errorText: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
   retryButton: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     borderRadius: 20,
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -1590,19 +1598,19 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     height: '92%',
-    backgroundColor: '#f7faf7',
+    backgroundColor: colors.tone('#f7faf7', colors.background),
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     overflow: 'hidden',
   },
   modalHeader: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     padding: 18,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e7e5',
+    borderBottomColor: colors.tone('#e4e7e5', colors.border),
   },
   modalTitle: { fontSize: 21, color: colors.textDark, fontWeight: '900' },
   modalSubtitle: { fontSize: 11, color: colors.textMuted, marginTop: 3 },
@@ -1610,7 +1618,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#edf0f2',
+    backgroundColor: colors.tone('#edf0f2', colors.tabsBackground),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1621,18 +1629,18 @@ const styles = StyleSheet.create({
   numberField: { width: 100 },
   ufField: { width: 80 },
   modalActions: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     padding: 14,
     flexDirection: 'row',
     gap: 10,
     borderTopWidth: 1,
-    borderTopColor: '#e4e7e5',
+    borderTopColor: colors.tone('#e4e7e5', colors.border),
   },
   cancelButton: {
     flex: 1,
     height: 48,
     borderRadius: 10,
-    backgroundColor: '#e8ebee',
+    backgroundColor: colors.tone('#e8ebee', colors.tabsBackground),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1641,10 +1649,10 @@ const styles = StyleSheet.create({
     flex: 1.5,
     height: 48,
     borderRadius: 10,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveText: { color: colors.white, fontWeight: '900' },
   disabled: { opacity: 0.6 },
-});
+}));

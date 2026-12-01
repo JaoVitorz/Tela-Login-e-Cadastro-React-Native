@@ -18,7 +18,7 @@ import {
   Ticket,
   UsersRound,
 } from "lucide-react-native";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 
 type Category = "Todos" | "Adoção" | "Saúde" | "Comunidade";
 
@@ -67,6 +67,8 @@ const events = [
 ];
 
 export default function EventsMobileScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const [category, setCategory] = useState<Category>("Todos");
   const [query, setQuery] = useState("");
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
@@ -226,8 +228,8 @@ export default function EventsMobileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#f7faf7" },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.tone("#f7faf7", colors.background) },
   content: { padding: 16, gap: 16, paddingBottom: 30 },
   hero: {
     backgroundColor: colors.brandPanel,
@@ -250,14 +252,14 @@ const styles = StyleSheet.create({
   heroText: { color: colors.whiteSoft, fontSize: 13, lineHeight: 19 },
   searchBox: {
     height: 48,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 14,
     alignItems: "center",
     flexDirection: "row",
     gap: 10,
     borderWidth: 1,
-    borderColor: "#e1e8e2",
+    borderColor: colors.tone("#e1e8e2", colors.border),
   },
   searchInput: { flex: 1, fontSize: 14, color: colors.textDark },
   filters: { gap: 9, paddingRight: 8 },
@@ -265,11 +267,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderWidth: 1,
-    borderColor: "#d5e1d7",
+    borderColor: colors.tone("#d5e1d7", colors.border),
     borderRadius: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
-  filterActive: { backgroundColor: colors.action, borderColor: colors.action },
+  filterActive: { backgroundColor: colors.actionFill, borderColor: colors.action },
   filterText: { color: colors.loginMuted, fontSize: 13, fontWeight: "700" },
   filterTextActive: { color: colors.white },
   sectionHeader: {
@@ -281,7 +283,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: 20, fontWeight: "800", color: colors.textDark },
   subtitle: { color: colors.textMuted, fontSize: 12, marginTop: 3 },
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 17,
     padding: 14,
     flexDirection: "row",
@@ -308,7 +310,7 @@ const styles = StyleSheet.create({
   cardContent: { flex: 1, gap: 7 },
   badge: {
     alignSelf: "flex-start",
-    backgroundColor: "#f0f5f1",
+    backgroundColor: colors.tone("#f0f5f1", colors.tabsBackground),
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -327,7 +329,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 11,
     borderTopWidth: 1,
-    borderColor: "#edf0ed",
+    borderColor: colors.tone("#edf0ed", colors.border),
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -345,26 +347,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 3,
   },
-  joinedButton: { backgroundColor: colors.action },
+  joinedButton: { backgroundColor: colors.actionFill },
   joinText: { color: colors.action, fontWeight: "800", fontSize: 12 },
   joinedText: { color: colors.white },
   empty: {
     padding: 34,
     alignItems: "center",
     gap: 9,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 15,
   },
   emptyTitle: { fontWeight: "800", color: colors.textDark },
   emptyText: { fontSize: 12, color: colors.textMuted, textAlign: "center" },
   tip: {
-    backgroundColor: "#e5f7ea",
+    backgroundColor: colors.tone("#e5f7ea", colors.tabsBackground),
     borderWidth: 1,
-    borderColor: "#c7ead2",
+    borderColor: colors.tone("#c7ead2", colors.border),
     borderRadius: 14,
     padding: 16,
     gap: 5,
   },
-  tipTitle: { color: colors.brandPanel, fontWeight: "800" },
-  tipText: { color: "#477156", fontSize: 12, lineHeight: 18 },
-});
+  tipTitle: { color: colors.brandText, fontWeight: "800" },
+  tipText: { color: colors.tone("#477156", colors.brandText), fontSize: 12, lineHeight: 18 },
+}));

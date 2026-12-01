@@ -1,9 +1,10 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Link } from 'expo-router';
-import { AccountPage, accountStyles as s } from '@/components/AccountPage';
+import { AccountPage, useAccountStyles } from '@/components/AccountPage';
 
 export default function Privacy() {
+  const s = useAccountStyles();
   return (
     <AccountPage
       title="Privacidade e LGPD"

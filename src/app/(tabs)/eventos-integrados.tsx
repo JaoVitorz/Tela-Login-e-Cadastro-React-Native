@@ -26,7 +26,7 @@ import {
 } from "lucide-react-native";
 import { authApi } from "@/services/api";
 import { eventsApi, getEventsErrorMessage } from "@/services/eventsApi";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 import type { EventStatus, EventType, PetEvent } from "@/types/events";
 
 type CategoryFilter = "all" | EventType;
@@ -63,6 +63,7 @@ const statusLabels: Record<EventStatus, string> = {
 };
 
 function SkeletonList() {
+  const styles = useStyles();
   const opacity = useRef(new Animated.Value(0.35)).current;
   useEffect(() => {
     const animation = Animated.loop(
@@ -125,6 +126,8 @@ function EventCard({
   onOpen: (event: PetEvent) => void;
   onToggleRegistration: (event: PetEvent, registered: boolean) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [imageFailed, setImageFailed] = useState(false);
   const start = new Date(event.startDate);
   const end = new Date(event.endDate);
@@ -253,6 +256,8 @@ function EventCard({
 }
 
 export default function IntegratedEventsScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const [events, setEvents] = useState<PetEvent[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -477,8 +482,8 @@ export default function IntegratedEventsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#f7faf7" },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.tone("#f7faf7", colors.background) },
   content: { padding: 16, paddingBottom: 100, gap: 12 },
   hero: {
     backgroundColor: colors.brandPanel,
@@ -509,14 +514,14 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     height: 48,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 13,
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     borderWidth: 1,
-    borderColor: "#e0e8e1",
+    borderColor: colors.tone("#e0e8e1", colors.border),
   },
   searchInput: { flex: 1, color: colors.textDark, fontSize: 14 },
   filterLabel: {
@@ -530,16 +535,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#d6e1d8",
+    borderColor: colors.tone("#d6e1d8", colors.border),
   },
-  filterActive: { backgroundColor: colors.action, borderColor: colors.action },
+  filterActive: { backgroundColor: colors.actionFill, borderColor: colors.action },
   filterText: { fontSize: 12, color: colors.loginMuted, fontWeight: "700" },
   filterTextActive: { color: colors.white },
   eventsList: { gap: 16, marginTop: 6 },
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 17,
     overflow: "hidden",
     elevation: 3,
@@ -566,19 +571,19 @@ const styles = StyleSheet.create({
   },
   badgeGroup: { flexDirection: "row", gap: 7, flexWrap: "wrap", flex: 1 },
   categoryBadge: {
-    backgroundColor: "#e5f7ea",
+    backgroundColor: colors.tone("#e5f7ea", colors.tabsBackground),
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 12,
   },
-  categoryText: { fontSize: 10, color: colors.brandPanel, fontWeight: "800" },
+  categoryText: { fontSize: 10, color: colors.brandText, fontWeight: "800" },
   statusBadge: {
-    backgroundColor: "#e9f1ff",
+    backgroundColor: colors.tone("#e9f1ff", "#24374f"),
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 12,
   },
-  statusCancelled: { backgroundColor: "#feecec" },
+  statusCancelled: { backgroundColor: colors.tone("#feecec", colors.errorBackground) },
   statusText: { fontSize: 10, color: colors.loginMuted, fontWeight: "800" },
   cardTitle: { fontSize: 19, color: colors.textDark, fontWeight: "800" },
   meta: { flexDirection: "row", alignItems: "center", gap: 7 },
@@ -586,7 +591,7 @@ const styles = StyleSheet.create({
   description: { fontSize: 13, color: colors.loginMuted, lineHeight: 19 },
   cardFooter: {
     borderTopWidth: 1,
-    borderColor: "#edf0ed",
+    borderColor: colors.tone("#edf0ed", colors.border),
     paddingTop: 12,
     marginTop: 3,
     flexDirection: "row",
@@ -606,12 +611,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  joinedButton: { backgroundColor: colors.action },
+  joinedButton: { backgroundColor: colors.actionFill },
   disabledButton: { opacity: 0.5 },
   joinText: { fontSize: 12, color: colors.action, fontWeight: "800" },
   joinedText: { color: colors.white },
   stateCard: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 28,
     alignItems: "center",
@@ -631,7 +636,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   retryButton: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     borderRadius: 20,
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -642,7 +647,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 18,
     bottom: 18,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     borderRadius: 28,
     minHeight: 54,
     paddingHorizontal: 18,
@@ -657,28 +662,28 @@ const styles = StyleSheet.create({
   fabText: { color: colors.white, fontWeight: "800" },
   skeletonList: { gap: 14, marginTop: 8 },
   skeletonCard: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     overflow: "hidden",
   },
-  skeletonImage: { height: 120, backgroundColor: "#dce7de" },
+  skeletonImage: { height: 120, backgroundColor: colors.tone("#dce7de", colors.tabsBackground) },
   skeletonBody: { padding: 15, gap: 10 },
   skeletonTitle: {
     height: 20,
     width: "72%",
     borderRadius: 6,
-    backgroundColor: "#dce7de",
+    backgroundColor: colors.tone("#dce7de", colors.tabsBackground),
   },
   skeletonLine: {
     height: 13,
     width: "100%",
     borderRadius: 5,
-    backgroundColor: "#e7eee8",
+    backgroundColor: colors.tone("#e7eee8", colors.tabsBackground),
   },
   skeletonLineShort: {
     height: 13,
     width: "58%",
     borderRadius: 5,
-    backgroundColor: "#e7eee8",
+    backgroundColor: colors.tone("#e7eee8", colors.tabsBackground),
   },
-});
+}));

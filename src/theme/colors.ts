@@ -14,6 +14,9 @@ export const colors = {
   // Fundo
   background: "#eaf5e5", // body (tela de login)
   white: "#ffffff",
+  surface: "#ffffff",
+  brandText: "#14542f",
+  actionFill: "#18a64f",
   tabsBackground: "#eef1ef", // .profile-tabs
 
   // Texto
@@ -38,3 +41,41 @@ export const colors = {
   errorBackground: "#fff0f0",
   errorText: "#ad2525",
 } as const;
+
+export type AppColors = {
+  [Key in keyof typeof colors]: string;
+} & {
+  tone: (light: string, dark: string) => string;
+};
+
+export const lightColors: AppColors = { ...colors, tone: (light) => light };
+
+export const darkColors: AppColors = {
+  ...colors,
+  tone: (_, dark) => dark,
+  primary: "#247742",
+  brandPanel: "#124429",
+  brandText: "#83dca5",
+  action: "#62d98d",
+  actionFill: "#137843",
+  actionPressed: "#106338",
+  actionDisabled: "#385448",
+  tabActiveText: "#80dfa1",
+  inputFocus: "#62d98d",
+  background: "#151f19",
+  surface: "#202c25",
+  tabsBackground: "#19241d",
+  textDark: "#edf5ee",
+  textMuted: "#b0beb3",
+  textLabel: "#c1cfc4",
+  loginMuted: "#c2cec5",
+  loginLink: "#8ad9a5",
+  loginBtnText: "#92e0a4",
+  appleBorder: "#e6eee8",
+  border: "#3b4b40",
+  placeholder: "#a3b0a6",
+  error: "#ff999b",
+  errorBorder: "#75474d",
+  errorBackground: "#40282b",
+  errorText: "#ffb5b6",
+};

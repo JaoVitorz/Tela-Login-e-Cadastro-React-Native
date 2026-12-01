@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Link } from 'expo-router';
-import { AccountPage, accountStyles as s } from '@/components/AccountPage';
+import { AccountPage, useAccountStyles } from '@/components/AccountPage';
 
 const sections = [
   [
@@ -27,6 +27,7 @@ const sections = [
 ] as const;
 
 export default function Policies() {
+  const s = useAccountStyles();
   return (
     <AccountPage
       title="Políticas e normas"

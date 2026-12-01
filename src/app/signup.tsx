@@ -14,7 +14,7 @@ import { PawPrint, Building2, Stethoscope, type LucideIcon } from 'lucide-react-
 import { ValidationError } from 'yup';
 import { Input } from '@/components/input';
 import { Button } from '@/components/Buttom';
-import { colors } from '@/theme/colors';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
 import { getRegistroSchema, type TipoRegistro } from '@/schema/registroschema';
 import { authApi, extractApiErrorMessage } from '@/services/api';
 import { tokenStorage } from '@/services/tokenStorage';
@@ -73,6 +73,8 @@ const initialValues: FormValues = {
 };
 
 export default function Signup() {
+  const colors = useColors();
+  const styles = useStyles();
   const [tipoUsuario, setTipoUsuario] = useState<TipoRegistro>('adotante');
   const [values, setValues] = useState<FormValues>(initialValues);
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
@@ -141,7 +143,7 @@ export default function Signup() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.white }}
+      style={{ flex: 1, backgroundColor: colors.surface }}
       behavior={Platform.select({ ios: 'padding', android: 'height' })}
     >
       <ScrollView
@@ -307,7 +309,7 @@ export default function Signup() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   brandPanel: {
     backgroundColor: colors.brandPanel,
     padding: 24,
@@ -406,7 +408,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabButtonActive: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     shadowColor: '#111827',
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -450,4 +452,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-});
+}));

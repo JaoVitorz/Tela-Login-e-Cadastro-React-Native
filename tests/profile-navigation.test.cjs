@@ -5,6 +5,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+const themeMock = {
+  useColors: () => ({ tone: (light) => light }),
+  useAppTheme: () => ({ mode: 'light', setMode() {} }),
+  defineStyles: (factory) => () => factory(themeMock.useColors()),
+};
+
 function load(file, mocks) {
   const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   const { outputText } = ts.transpileModule(source, {
@@ -160,6 +166,16 @@ test('comunidade: dados preenchidos têm prioridade; falhas no serviço continua
   assert.equal(failure.authorCalls(), 0);
 });
 
+test('comunidade: perfil sem nome usa o nome do autor e preserva os demais dados', async () => {
+  const profile = { userId: 'author', nome: '  ', foto_perfil: 'photo' };
+  const fixture = communityFixture({ profile, author: { userId: 'author', nome: ' Ana ' } });
+  const result = await fixture.getCommunityProfile('author');
+  assert.equal(result.profile.nome, 'Ana');
+  assert.equal(result.profile.foto_perfil, 'photo');
+  assert.equal(result.detailsAvailable, true);
+  assert.equal(fixture.authorCalls(), 1);
+});
+
 test('posts: consulta autor por ID, ignora outro autor e não retorna dados de contato', async () => {
   for (const returnedId of ['author', 'different-author']) {
     let request;
@@ -205,6 +221,8 @@ function reactFixture() {
       children: children.flat(Infinity),
     }),
     useCallback: (fn) => fn,
+    useEffect: () => {},
+    useLayoutEffect: (fn) => fn(),
     useMemo: (fn) => fn(),
     useRef: (initial) => React.useState({ current: initial })[0],
     useState: (initial) => {
@@ -270,6 +288,12 @@ test('feed: nome e foto abrem o perfil usando o ID do autor da publicação', ()
   for (const authorId of ['other-user', 'current-user', undefined]) {
     const r = reactFixture();
     const destinations = [];
+    const layout = load('src/components/PostLayout.tsx', {
+      react: r.React,
+      'react-native': native,
+      'lucide-react-native': icons,
+      '@/theme/ThemeProvider': themeMock,
+    });
     const { HomeFeed } = load('src/components/HomeFeed.tsx', {
       react: r.React,
       'react-native': native,
@@ -281,7 +305,8 @@ test('feed: nome e foto abrem o perfil usando o ID do autor da publicação', ()
       'lucide-react-native': icons,
       '@/services/postsApi': {},
       '@/components/ProfileAvatar': { ProfileAvatar: 'ProfileAvatar' },
-      '@/theme/colors': { colors: {} },
+      '@/components/PostLayout': layout,
+      '@/theme/ThemeProvider': themeMock,
     });
     const post = {
       _id: 'post',
@@ -292,7 +317,7 @@ test('feed: nome e foto abrem o perfil usando o ID do autor da publicação', ()
     const feed = r.render(HomeFeed, { authorName: 'Eu', userId: 'current-user' }, [[post]]);
     const card = find(feed, (node) => node.type?.name === 'PostCard');
     const rendered = r.render(card.type, card.props);
-    const link = find(rendered, (node) => node.props.accessibilityRole === 'link');
+    const link = find(r.render(rendered.type, rendered.props), (node) => node.props.accessibilityRole === 'link');
     assert.equal(link.props.accessibilityLabel, 'Ver perfil de Ana');
     assert.equal(link.props.disabled, !authorId);
     if (authorId) {
@@ -301,13 +326,61 @@ test('feed: nome e foto abrem o perfil usando o ID do autor da publicação', ()
       else {
         assert.equal(destinations[0].pathname, '/perfil-usuario');
         assert.equal(destinations[0].params.userId, authorId);
+        assert.equal(destinations[0].params.nome, 'Ana');
       }
     }
   }
 });
 
+test('feed: agrupa respostas, começa recolhido e envia pelo comentário original', async () => {
+  const r = reactFixture();
+  const { PostCard } = load('src/components/HomeFeed.tsx', {
+    react: r.React,
+    'react-native': native,
+    'expo-image-picker': {},
+    'expo-router': {},
+    'lucide-react-native': icons,
+    '@/services/postsApi': {},
+    '@/components/ProfileAvatar': { ProfileAvatar: 'ProfileAvatar' },
+    '@/components/PostLayout': { PostLayout: 'PostLayout' },
+    '@/theme/ThemeProvider': themeMock,
+  });
+  const sent = [];
+  const card = r.render(PostCard, {
+    userId: 'current-user',
+    onComment: async (...args) => { sent.push(args); return true; },
+    post: {
+      _id: 'post',
+      likes: [],
+      autor: { nome: 'Ana' },
+      comentarios: [
+        { _id: 'original', nome: 'Ana', parentId: null },
+        { _id: 'reply', nome: 'João', parentId: 'original' },
+      ],
+    },
+  }, [true]);
+  const thread = find(card, (node) => node.type?.name === 'CommentThread');
+  assert.equal(thread.props.comment._id, 'original');
+  const renderThread = () => r.render(thread.type, thread.props);
+  const hasReply = () => find(renderThread(), (node) => node.props.comment?._id === 'reply');
+  assert.equal(hasReply(), undefined);
+  const toggle = (label) => find(renderThread(), (node) =>
+    node.props.accessibilityRole === 'button' && content(node).includes(label));
+  toggle('Ver 1 resposta').props.onPress();
+  assert.ok(hasReply());
+  toggle('Ocultar 1 resposta').props.onPress();
+  assert.equal(hasReply(), undefined);
+  toggle('Responder').props.onPress();
+  const composer = find(renderThread(), (node) => node.props.label === 'Escreva uma resposta...');
+  await composer.props.onSubmit('Uma resposta');
+  assert.deepEqual(sent, [['Uma resposta', 'original']]);
+  assert.ok(hasReply());
+});
+
 function screenFixture({
   userId = 'author',
+  directoryName,
+  directoryUsers = [],
   getProfile = async () => ({ nome: 'Ana', bio: 'Adoro pets', cidade: 'Santos' }),
 } = {}) {
   const r = reactFixture();
@@ -316,19 +389,22 @@ function screenFixture({
     { _id: 'other-event', organizer: 'author', title: 'Evento da Ana', currentParticipants: 3 },
     { _id: 'own-event', organizer: 'me', title: 'Meu evento', currentParticipants: 1 },
   ];
+  const options = {};
+  const navigation = { reset() {}, setOptions: (next) => Object.assign(options, next) };
   const screen = load('src/components/ProfileScreen.tsx', {
     react: r.React,
     'react-native': native,
     'lucide-react-native': icons,
     'expo-router': {
       useFocusEffect: r.useFocusEffect,
-      useNavigation: () => ({ reset() {} }),
+      useNavigation: () => navigation,
       router: {},
     },
     'expo-image-picker': {},
     '@/components/input': { Input: 'Input' },
+    '@/components/HeaderActions': { HeaderActions: 'HeaderActions' },
     '@/components/ProfilePosts': { ProfilePosts: 'ProfilePosts' },
-    '@/theme/colors': { colors: {} },
+    '@/theme/ThemeProvider': themeMock,
     '@/services/api': {
       authApi: {
         getProfile: async () => {
@@ -339,6 +415,12 @@ function screenFixture({
       extractApiErrorMessage: (error) => error.message,
     },
     '@/services/eventsApi': { eventsApi: { list: async () => ({ data: events }) } },
+    '@/services/directChatApi': {
+      directChatApi: { users: async (name) => {
+        calls.push(name);
+        return directoryUsers;
+      } },
+    },
     '@/services/profileApi': {
       getProfileErrorMessage: (error) => error.message,
       profileApi: {
@@ -378,7 +460,8 @@ function screenFixture({
   return {
     ...r,
     calls,
-    renderScreen: () => r.render(screen.ProfileScreen, userId === null ? {} : { userId }),
+    options,
+    renderScreen: () => r.render(screen.ProfileScreen, userId === null ? {} : { userId, directoryName }),
   };
 }
 
@@ -388,6 +471,7 @@ test('template: visitante usa dados do autor sem carregar conta, capa ou foto do
   f.focus();
   await new Promise(setImmediate);
   assert.deepEqual(f.calls, ['author']);
+  assert.equal(f.options.headerRight, undefined);
   const tree = f.renderScreen();
   const text = JSON.stringify(tree);
   assert.match(text, /Ana/);
@@ -415,7 +499,7 @@ test('publicações do perfil: paginação mantém o filtro do autor e ignora re
     react: r.React,
     'react-native': native,
     'expo-router': { useFocusEffect: r.useFocusEffect },
-    '@/theme/colors': { colors: {} },
+    '@/theme/ThemeProvider': themeMock,
     '@/services/postsApi': {
       getPostsErrorMessage: (error) => error.message,
       postsApi: {
@@ -458,13 +542,16 @@ test('publicações do perfil: paginação mantém o filtro do autor e ignora re
 test('template: perfil próprio preserva edição, menu, foto e capa locais', async () => {
   const f = screenFixture({ userId: null });
   f.renderScreen();
+  const header = f.options.headerRight();
+  assert.equal(header.type, 'HeaderActions');
+  header.props.onOpenAccountMenu();
+  assert.ok(find(f.renderScreen(), (node) => node.type === 'Modal' && node.props.visible));
   f.focus();
   await new Promise(setImmediate);
   const tree = f.renderScreen();
   const text = JSON.stringify(tree);
   assert.match(text, /Meu nome/);
   assert.match(text, /Editar perfil/);
-  assert.match(text, /Abrir menu da conta/);
   assert.match(text, /my-cover/);
   assert.match(text, /PET JOYFUL|my-photo/);
   assert.equal(find(tree, (node) => node.type === 'ProfilePosts').props.userId, 'me');
@@ -512,6 +599,21 @@ test('template: perfil básico usa o mesmo visual com campos ainda não preenchi
   assert.match(text, /Ana/);
   assert.match(text, /PET JOYFUL/);
   assert.match(text, /ainda não adicionou uma apresentação/);
+});
+
+test('perfil encontrado na busca abre mesmo sem dados profissionais ou publicações', async () => {
+  const f = screenFixture({
+    getProfile: async () => null,
+    directoryName: 'Ana',
+    directoryUsers: [{ id: 'other', name: 'Ana Costa' }, { id: 'author', name: 'Ana Santos' }],
+  });
+  f.renderScreen();
+  f.focus();
+  await new Promise(setImmediate);
+  const tree = f.renderScreen();
+  assert.deepEqual(f.calls, ['author', 'Ana']);
+  assert.match(content(tree), /Ana Santos/);
+  assert.doesNotMatch(content(tree), /Ana Costa/);
 });
 
 test('tela: permite tentar novamente após falha e ignora respostas depois de sair', async () => {
@@ -564,7 +666,7 @@ test('rotas: perfil próprio e visitante reutilizam o mesmo componente; link inv
       'expo-router': { useLocalSearchParams: () => ({ userId }) },
       '@/components/ProfileScreen': { ProfileScreen: SharedProfile },
       '@/components/SessionGuard': { SessionGuard: 'SessionGuard' },
-      '@/components/AccountPage': { AccountPage: 'AccountPage', accountStyles: {} },
+      '@/components/AccountPage': { AccountPage: 'AccountPage', useAccountStyles: () => ({}) },
     });
     const tree = r.render(other.default);
     const profile = find(tree, (node) => node.type === SharedProfile);

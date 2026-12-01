@@ -12,9 +12,11 @@ import { useFocusEffect, useNavigation, usePathname } from 'expo-router';
 import { LogIn } from 'lucide-react-native';
 import { subscribeSession, tokenStorage } from '@/services/tokenStorage';
 import { authApi, extractApiErrorMessage } from '@/services/api';
-import { colors } from '@/theme/colors';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
 
 export function SessionGuard({ children }: { children: React.ReactNode }) {
+  const colors = useColors();
+  const styles = useStyles();
   const navigation = useNavigation('/');
   const pathname = usePathname();
   const [sessionActive, setSessionActive] = useState<boolean | null>(null);
@@ -70,7 +72,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   if (!sessionActive) {
     return (
       <View style={styles.page}>
-        <LogIn size={48} color={colors.brandPanel} />
+        <LogIn size={48} color={colors.brandText} />
         <Text accessibilityRole="header" style={styles.title}>
           Não existe uma sessão
         </Text>
@@ -101,7 +103,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: colors.background,
@@ -119,11 +121,11 @@ const styles = StyleSheet.create({
     maxWidth: 380,
   },
   button: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     borderRadius: 12,
     paddingHorizontal: 24,
     paddingVertical: 15,
     marginTop: 8,
   },
   buttonText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-});
+}));

@@ -3,7 +3,7 @@ import { SessionGuard } from "@/components/SessionGuard";
 import React, { useEffect, useState } from "react";
 import { Image, StyleSheet } from "react-native";
 import { CalendarDays, House, Sparkles, UserRound } from "lucide-react-native";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 import { profileApi } from "@/services/profileApi";
 import { authApi } from "@/services/api";
 import { HeaderActions } from "@/components/HeaderActions";
@@ -23,6 +23,8 @@ function ProfileTabIcon({
   size: number;
   focused: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const photo = useProfilePhoto();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [photo]);
@@ -52,6 +54,7 @@ export default function TabsLayout() {
 }
 
 function AuthenticatedTabsLayout() {
+  const colors = useColors();
   useEffect(() => {
     let active = true;
     async function hydrateProfilePhoto() {
@@ -119,7 +122,6 @@ function AuthenticatedTabsLayout() {
         name="perfil-profissional"
         options={{
           title: "Perfil",
-          headerShown: false,
           tabBarIcon: ({ color, size, focused }) => (
             <ProfileTabIcon color={color} size={size} focused={focused} />
           ),
@@ -129,6 +131,6 @@ function AuthenticatedTabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  profileTabPhoto: { borderWidth: 2, backgroundColor: "#e5f7ea" },
-});
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  profileTabPhoto: { borderWidth: 2, backgroundColor: colors.tone("#e5f7ea", colors.tabsBackground) },
+}));

@@ -2,12 +2,12 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
-import { AccountPage, accountStyles as s } from '@/components/AccountPage';
+import { AccountPage, useAccountStyles } from '@/components/AccountPage';
 import { SessionGuard } from '@/components/SessionGuard';
 import { Input } from '@/components/input';
 import { authApi, extractApiErrorMessage } from '@/services/api';
 import { tokenStorage } from '@/services/tokenStorage';
-import { colors } from '@/theme/colors';
+import { useColors } from '@/theme/ThemeProvider';
 import type { MfaSetupResponse } from '@/types/auth';
 
 export default function SecurityScreen() {
@@ -19,6 +19,8 @@ export default function SecurityScreen() {
 }
 
 function SecuritySettings() {
+  const colors = useColors();
+  const s = useAccountStyles();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -112,6 +114,7 @@ function SecuritySettings() {
   }
 
   function button(label: string, onPress: () => void, secondary = false) {
+  const s = useAccountStyles();
     return (
       <Pressable
         accessibilityRole="button"
@@ -131,7 +134,7 @@ function SecuritySettings() {
       subtitle="Proteja seu acesso com senha e um código gerado no seu aplicativo autenticador."
     >
       <View style={s.card}>
-        <ShieldCheck color={colors.brandPanel} size={32} />
+        <ShieldCheck color={colors.brandText} size={32} />
         <Text style={s.title}>Verificação em duas etapas</Text>
         <Text style={s.text}>
           {enabled === null
@@ -141,7 +144,7 @@ function SecuritySettings() {
               : 'Desativada · adicione uma camada de proteção à sua conta.'}
         </Text>
         {enabled === null && !busy && button('Consultar novamente', () => void load(), true)}
-        {busy && <ActivityIndicator color={colors.brandPanel} accessibilityLabel="Processando" />}
+        {busy && <ActivityIndicator color={colors.brandText} accessibilityLabel="Processando" />}
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
             {error}

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Heart, Lightbulb, PawPrint, RotateCcw, Sparkles } from 'lucide-react-native';
 import { analyzeCompatibility, type CompatibilityInput, type CompatibilityResult } from '@/services/compatibilityApi';
-import { colors } from '@/theme/colors';
+import { defineStyles, useColors } from '@/theme/ThemeProvider';
 
 type Step = 'adopter' | 'pet' | 'result';
 type AdopterField = keyof CompatibilityInput['adopter'];
@@ -48,6 +48,8 @@ const energyLevels = [
 ];
 
 export default function AdoptionsScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const [step, setStep] = useState<Step>('adopter');
   const [adopter, setAdopter] = useState(emptyAdopter);
   const [pet, setPet] = useState(emptyPet);
@@ -124,7 +126,7 @@ export default function AdoptionsScreen() {
           <TextField label="Necessidades especiais" placeholder="Alergias, medicações ou outros cuidados" value={pet.specialNeeds} onChangeText={(value) => updatePet('specialNeeds', value)} multiline />
           <TextField label="Descrição adicional" placeholder="Outras informações importantes sobre o pet" value={pet.description} onChangeText={(value) => updatePet('description', value)} multiline />
           <View style={styles.buttonRow}>
-            <Pressable style={styles.backButton} onPress={() => { setError(''); setStep('adopter'); }}><ArrowLeft color={colors.brandPanel} size={17} /><Text style={styles.backText}>Voltar</Text></Pressable>
+            <Pressable style={styles.backButton} onPress={() => { setError(''); setStep('adopter'); }}><ArrowLeft color={colors.brandText} size={17} /><Text style={styles.backText}>Voltar</Text></Pressable>
             <PrimaryButton label={loading ? 'Analisando...' : 'Analisar compatibilidade'} icon={loading ? <ActivityIndicator color="white" size="small" /> : <Sparkles color="white" size={17} />} disabled={loading || !pet.type || !pet.breed.trim()} onPress={() => void runAnalysis()} compact />
           </View>
         </View>}
@@ -139,24 +141,31 @@ export default function AdoptionsScreen() {
 }
 
 function StepIndicator({ number, label, active, complete }: { number: string; label: string; active: boolean; complete: boolean }) {
+  const styles = useStyles();
   return <View style={styles.stepItem}><View style={[styles.stepCircle, active && styles.stepCircleActive, complete && styles.stepCircleComplete]}>{complete ? <Check size={14} color="white" /> : <Text style={[styles.stepNumber, active && styles.stepNumberActive]}>{number}</Text>}</View><Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{label}</Text></View>;
 }
 
 function ChoiceField({ label, value, options, onSelect }: { label: string; value: string; options: string[][]; onSelect: (value: string) => void }) {
+  const styles = useStyles();
   return <View style={styles.field}><Text style={styles.label}>{label}<Text style={styles.required}> *</Text></Text><View style={styles.choices}>{options.map(([optionValue, title]) => { const selected = value === optionValue; return <Pressable key={optionValue} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => onSelect(optionValue)} style={[styles.choice, selected && styles.choiceActive]}><Text style={[styles.choiceText, selected && styles.choiceTextActive]}>{title}</Text></Pressable>; })}</View></View>;
 }
 
 function TextField({ label, placeholder, value, onChangeText, multiline = false }: { label: string; placeholder: string; value: string; onChangeText: (value: string) => void; multiline?: boolean }) {
-  return <View style={styles.field}><Text style={styles.label}>{label}<Text style={styles.optional}> · opcional</Text></Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#89918b" multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} style={[styles.input, multiline && styles.multiline]} /></View>;
+  const colors = useColors();
+  const styles = useStyles();
+  return <View style={styles.field}><Text style={styles.label}>{label}<Text style={styles.optional}> · opcional</Text></Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.tone("#89918b", colors.placeholder)} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} style={[styles.input, multiline && styles.multiline]} /></View>;
 }
 
 function PrimaryButton({ label, icon, onPress, disabled = false, compact = false }: { label: string; icon: React.ReactNode; onPress: () => void; disabled?: boolean; compact?: boolean }) {
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.primaryButton, compact && styles.compactButton, disabled && styles.buttonDisabled]}><Text style={styles.primaryButtonText}>{label}</Text>{icon}</Pressable>;
 }
 
 function ResultView({ result, onReset, onEdit }: { result: CompatibilityResult; onReset: () => void; onEdit: () => void }) {
-  const scoreColor = result.score >= 80 ? '#168246' : result.score >= 60 ? '#b77912' : '#bd3940';
-  const scoreSurface = result.score >= 80 ? '#eaf7ef' : result.score >= 60 ? '#fff6e5' : '#fff0f0';
+  const colors = useColors();
+  const styles = useStyles();
+  const scoreColor = result.score >= 80 ? colors.tone('#168246', colors.brandText) : result.score >= 60 ? colors.tone('#b77912', "#ffc278") : colors.tone('#bd3940', colors.errorText);
+  const scoreSurface = result.score >= 80 ? colors.tone('#eaf7ef', "#223a2b") : result.score >= 60 ? colors.tone('#fff6e5', "#433522") : colors.tone('#fff0f0', colors.errorBackground);
   return <View style={styles.resultStack}>
     <View style={[styles.scoreCard, { backgroundColor: scoreSurface }]}>
       <View style={styles.scoreTop}><View><Text style={styles.scoreEyebrow}>RESULTADO DA ANÁLISE</Text><Text style={styles.sectionTitle}>Compatibilidade</Text></View><View style={[styles.scoreCircle, { borderColor: scoreColor }]}><Text style={[styles.score, { color: scoreColor }]}>{result.score}%</Text></View></View>
@@ -164,7 +173,7 @@ function ResultView({ result, onReset, onEdit }: { result: CompatibilityResult; 
       <Text style={styles.scoreCaption}>{result.score >= 80 ? 'Ótima combinação' : result.score >= 60 ? 'Boa combinação, com pontos de atenção' : 'Requer uma avaliação cuidadosa'}</Text>
     </View>
     <ResultSection icon={<Heart color={colors.action} size={19} />} title="Avaliação geral"><Text style={styles.resultBody}>{result.assessment}</Text></ResultSection>
-    {result.alerts.length > 0 && <ResultSection icon={<AlertTriangle color="#ba7620" size={19} />} title="Pontos de atenção" tone="warning">{result.alerts.map((alert, index) => <View key={`${index}-${alert}`} style={styles.bulletRow}><View style={styles.warningDot} /><Text style={styles.listText}>{alert}</Text></View>)}</ResultSection>}
+    {result.alerts.length > 0 && <ResultSection icon={<AlertTriangle color={colors.tone("#ba7620", "#ffc278")} size={19} />} title="Pontos de atenção" tone="warning">{result.alerts.map((alert, index) => <View key={`${index}-${alert}`} style={styles.bulletRow}><View style={styles.warningDot} /><Text style={styles.listText}>{alert}</Text></View>)}</ResultSection>}
     {result.tips.length > 0 && <ResultSection icon={<Lightbulb color={colors.action} size={19} />} title="Dicas para a adoção">{result.tips.map((tip, index) => <View key={`${index}-${tip}`} style={styles.bulletRow}><Check color={colors.action} size={15} /><Text style={styles.listText}>{tip}</Text></View>)}</ResultSection>}
     <Pressable style={styles.primaryButton} onPress={onReset}><Text style={styles.primaryButtonText}>Analisar outro pet</Text><RotateCcw color="white" size={17} /></Pressable>
     <Pressable style={styles.editButton} onPress={onEdit}><Text style={styles.editText}>Ajustar dados deste pet</Text></Pressable>
@@ -172,11 +181,12 @@ function ResultView({ result, onReset, onEdit }: { result: CompatibilityResult; 
 }
 
 function ResultSection({ icon, title, tone, children }: { icon: React.ReactNode; title: string; tone?: 'warning'; children: React.ReactNode }) {
+  const styles = useStyles();
   return <View style={[styles.resultSection, tone === 'warning' && styles.warningSection]}><View style={styles.resultSectionHeading}>{icon}<Text style={styles.resultSectionTitle}>{title}</Text></View><View style={styles.resultSectionContent}>{children}</View></View>;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f3f8f2' },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.tone('#f3f8f2', colors.background) },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28, gap: 14 },
   hero: { backgroundColor: colors.brandPanel, borderRadius: 20, padding: 20, overflow: 'hidden' },
   heroIcon: { height: 40, width: 40, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.16)', alignItems: 'center', justifyContent: 'center', marginBottom: 15 },
@@ -185,20 +195,20 @@ const styles = StyleSheet.create({
   heroText: { color: '#e4f1e7', fontSize: 13, lineHeight: 19, marginTop: 6, maxWidth: 330 },
   steps: { paddingHorizontal: 8, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   stepItem: { alignItems: 'center', gap: 5, minWidth: 58 },
-  stepCircle: { height: 28, width: 28, borderRadius: 14, borderWidth: 1.5, borderColor: '#c8d4ca', backgroundColor: 'white', alignItems: 'center', justifyContent: 'center' },
-  stepCircleActive: { borderColor: colors.action, backgroundColor: '#e8f6ec' }, stepCircleComplete: { borderColor: colors.action, backgroundColor: colors.action },
-  stepNumber: { color: '#79847b', fontSize: 12, fontWeight: '700' }, stepNumberActive: { color: colors.action },
-  stepLabel: { color: '#79847b', fontSize: 10, fontWeight: '600' }, stepLabelActive: { color: colors.brandPanel, fontWeight: '800' },
-  stepLine: { width: 38, height: 2, backgroundColor: '#d7e0d8', marginHorizontal: 3, marginBottom: 16 }, stepLineDone: { backgroundColor: colors.action },
-  card: { backgroundColor: 'white', borderRadius: 18, padding: 17, gap: 17, borderWidth: 1, borderColor: '#e8eee8', elevation: 2, shadowColor: '#193421', shadowOpacity: 0.04, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 1 }, sectionIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#eaf6ed', alignItems: 'center', justifyContent: 'center' }, sectionHeading: { flex: 1, gap: 2 }, sectionTitle: { color: colors.textDark, fontSize: 17, fontWeight: '800' }, sectionHint: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
-  field: { gap: 8 }, label: { color: '#2d3930', fontSize: 13, fontWeight: '700' }, required: { color: colors.action }, optional: { color: '#939b94', fontSize: 11, fontWeight: '400' },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, choice: { backgroundColor: '#f4f7f4', borderWidth: 1, borderColor: '#e3e9e3', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9 }, choiceActive: { backgroundColor: '#e8f6ec', borderColor: colors.action }, choiceText: { color: '#536057', fontSize: 12, fontWeight: '600' }, choiceTextActive: { color: colors.brandPanel, fontWeight: '800' },
-  input: { minHeight: 46, paddingHorizontal: 13, borderRadius: 11, borderWidth: 1, borderColor: '#dfe6df', backgroundColor: '#fbfcfb', color: colors.textDark, fontSize: 14 }, multiline: { minHeight: 82, paddingTop: 12 },
-  primaryButton: { minHeight: 48, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.action, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 2 }, compactButton: { flex: 1 }, buttonDisabled: { opacity: 0.48 }, primaryButtonText: { color: 'white', fontSize: 13, fontWeight: '800' },
-  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, backButton: { minHeight: 46, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#dfe6df', flexDirection: 'row', alignItems: 'center', gap: 5 }, backText: { color: colors.brandPanel, fontSize: 12, fontWeight: '700' },
-  errorBox: { padding: 13, borderRadius: 12, backgroundColor: '#fff0f0', borderWidth: 1, borderColor: '#f2cbcb' }, errorText: { color: colors.errorText, fontSize: 13, lineHeight: 19 },
-  disclaimer: { color: '#839087', fontSize: 11, lineHeight: 16, textAlign: 'center', paddingHorizontal: 6 },
-  resultStack: { gap: 12 }, scoreCard: { borderRadius: 18, padding: 18, borderWidth: 1, borderColor: '#e5ece5' }, scoreTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }, scoreEyebrow: { color: '#748078', fontSize: 9, fontWeight: '800', letterSpacing: 1, marginBottom: 4 }, scoreCircle: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, backgroundColor: 'white', alignItems: 'center', justifyContent: 'center' }, score: { fontSize: 20, fontWeight: '900' }, progressTrack: { height: 8, backgroundColor: 'rgba(31,31,31,.09)', borderRadius: 5, overflow: 'hidden', marginTop: 16 }, progressFill: { height: '100%', borderRadius: 5 }, scoreCaption: { color: '#59645c', fontSize: 12, fontWeight: '700', marginTop: 8 },
-  resultSection: { backgroundColor: 'white', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#e8eee8' }, warningSection: { backgroundColor: '#fffbf3', borderColor: '#f2e5c9' }, resultSectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 }, resultSectionTitle: { color: colors.textDark, fontSize: 14, fontWeight: '800' }, resultSectionContent: { gap: 10, marginTop: 12 }, resultBody: { color: '#4d5850', fontSize: 14, lineHeight: 21 }, bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 }, warningDot: { height: 7, width: 7, borderRadius: 4, backgroundColor: '#ba7620', marginTop: 6 }, listText: { flex: 1, color: '#4d5850', fontSize: 13, lineHeight: 19 }, editButton: { alignItems: 'center', padding: 11 }, editText: { color: colors.brandPanel, fontWeight: '700', fontSize: 13 },
-});
+  stepCircle: { height: 28, width: 28, borderRadius: 14, borderWidth: 1.5, borderColor: '#c8d4ca', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  stepCircleActive: { borderColor: colors.action, backgroundColor: colors.tone('#e8f6ec', colors.tabsBackground) }, stepCircleComplete: { borderColor: colors.action, backgroundColor: colors.actionFill },
+  stepNumber: { color: colors.tone('#79847b', colors.textMuted), fontSize: 12, fontWeight: '700' }, stepNumberActive: { color: colors.action },
+  stepLabel: { color: colors.tone('#79847b', colors.textMuted), fontSize: 10, fontWeight: '600' }, stepLabelActive: { color: colors.brandText, fontWeight: '800' },
+  stepLine: { width: 38, height: 2, backgroundColor: colors.tone('#d7e0d8', colors.tabsBackground), marginHorizontal: 3, marginBottom: 16 }, stepLineDone: { backgroundColor: colors.actionFill },
+  card: { backgroundColor: colors.surface, borderRadius: 18, padding: 17, gap: 17, borderWidth: 1, borderColor: colors.tone('#e8eee8', colors.border), elevation: 2, shadowColor: '#193421', shadowOpacity: 0.04, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 1 }, sectionIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.tone('#eaf6ed', colors.tabsBackground), alignItems: 'center', justifyContent: 'center' }, sectionHeading: { flex: 1, gap: 2 }, sectionTitle: { color: colors.textDark, fontSize: 17, fontWeight: '800' }, sectionHint: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
+  field: { gap: 8 }, label: { color: colors.tone('#2d3930', colors.textMuted), fontSize: 13, fontWeight: '700' }, required: { color: colors.action }, optional: { color: colors.tone('#939b94', colors.textMuted), fontSize: 11, fontWeight: '400' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, choice: { backgroundColor: colors.tone('#f4f7f4', colors.tabsBackground), borderWidth: 1, borderColor: colors.tone('#e3e9e3', colors.border), borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9 }, choiceActive: { backgroundColor: colors.tone('#e8f6ec', colors.tabsBackground), borderColor: colors.action }, choiceText: { color: colors.tone('#536057', colors.textMuted), fontSize: 12, fontWeight: '600' }, choiceTextActive: { color: colors.brandText, fontWeight: '800' },
+  input: { minHeight: 46, paddingHorizontal: 13, borderRadius: 11, borderWidth: 1, borderColor: colors.tone('#dfe6df', colors.border), backgroundColor: colors.tone('#fbfcfb', colors.surface), color: colors.textDark, fontSize: 14 }, multiline: { minHeight: 82, paddingTop: 12 },
+  primaryButton: { minHeight: 48, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.actionFill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 2 }, compactButton: { flex: 1 }, buttonDisabled: { opacity: 0.48 }, primaryButtonText: { color: 'white', fontSize: 13, fontWeight: '800' },
+  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, backButton: { minHeight: 46, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.tone('#dfe6df', colors.border), flexDirection: 'row', alignItems: 'center', gap: 5 }, backText: { color: colors.brandText, fontSize: 12, fontWeight: '700' },
+  errorBox: { padding: 13, borderRadius: 12, backgroundColor: colors.tone('#fff0f0', colors.errorBackground), borderWidth: 1, borderColor: colors.tone('#f2cbcb', colors.errorBorder) }, errorText: { color: colors.errorText, fontSize: 13, lineHeight: 19 },
+  disclaimer: { color: colors.tone('#839087', colors.textMuted), fontSize: 11, lineHeight: 16, textAlign: 'center', paddingHorizontal: 6 },
+  resultStack: { gap: 12 }, scoreCard: { borderRadius: 18, padding: 18, borderWidth: 1, borderColor: colors.tone('#e5ece5', colors.border) }, scoreTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }, scoreEyebrow: { color: colors.tone('#748078', colors.textMuted), fontSize: 9, fontWeight: '800', letterSpacing: 1, marginBottom: 4 }, scoreCircle: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }, score: { fontSize: 20, fontWeight: '900' }, progressTrack: { height: 8, backgroundColor: 'rgba(31,31,31,.09)', borderRadius: 5, overflow: 'hidden', marginTop: 16 }, progressFill: { height: '100%', borderRadius: 5 }, scoreCaption: { color: colors.tone('#59645c', colors.textMuted), fontSize: 12, fontWeight: '700', marginTop: 8 },
+  resultSection: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.tone('#e8eee8', colors.border) }, warningSection: { backgroundColor: colors.tone('#fffbf3', "#382d1e"), borderColor: colors.tone('#f2e5c9', "#59462c") }, resultSectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 }, resultSectionTitle: { color: colors.textDark, fontSize: 14, fontWeight: '800' }, resultSectionContent: { gap: 10, marginTop: 12 }, resultBody: { color: colors.tone('#4d5850', colors.textMuted), fontSize: 14, lineHeight: 21 }, bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 }, warningDot: { height: 7, width: 7, borderRadius: 4, backgroundColor: colors.tone('#ba7620', "#ffc278"), marginTop: 6 }, listText: { flex: 1, color: colors.tone('#4d5850', colors.textMuted), fontSize: 13, lineHeight: 19 }, editButton: { alignItems: 'center', padding: 11 }, editText: { color: colors.brandText, fontWeight: '700', fontSize: 13 },
+}));

@@ -5,7 +5,7 @@ import {
   TouchableOpacity,
   TouchableOpacityProps,
 } from "react-native";
-import { colors } from "@/theme/colors";
+import { defineStyles } from "@/theme/ThemeProvider";
 import React from "react";
 
 type ButtonVariant = "login" | "google" | "apple" | "action";
@@ -27,6 +27,10 @@ export function Button({
   style,
   ...rest
 }: ButtonProps) {
+  const styles = useStyles();
+  const variantStyles = useVariantStyles();
+  const disabledStyles = useDisabledStyles();
+  const textColor = useTextColors();
   const isDisabled = disabled || loading;
 
   return (
@@ -52,7 +56,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = defineStyles((colors) => StyleSheet.create({
   container: {
     width: "100%",
     height: 48,
@@ -64,39 +68,39 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
-});
+}));
 
-const variantStyles = StyleSheet.create({
+const useVariantStyles = defineStyles((colors) => StyleSheet.create({
   login: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   google: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.loginBtnText,
   },
   apple: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.appleBorder,
   },
   action: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     height: 48,
     marginTop: 6,
   },
-});
+}));
 
-const disabledStyles = StyleSheet.create({
+const useDisabledStyles = defineStyles((colors) => StyleSheet.create({
   login: { opacity: 0.7 },
   google: { opacity: 0.7 },
   apple: { opacity: 0.7 },
   action: { backgroundColor: colors.actionDisabled },
-});
+}));
 
-const textColor: Record<ButtonVariant, string> = {
+const useTextColors = defineStyles((colors): Record<ButtonVariant, string> => ({
   login: colors.loginBtnText,
   google: colors.loginBtnText,
   apple: colors.appleBorder,
   action: colors.white,
-};
+}));

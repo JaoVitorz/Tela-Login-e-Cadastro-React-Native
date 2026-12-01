@@ -140,11 +140,21 @@ export const postsApi = {
     return response.data;
   },
 
-  async addComment(id: string, texto: string, autorNome: string): Promise<PostComment> {
+  async setCommentLike(postId: string, commentId: string, liked: boolean): Promise<string[]> {
+    await requireToken();
+    const url = `/${encodeURIComponent(postId)}/comment/${encodeURIComponent(commentId)}/like`;
+    const response = liked
+      ? await postsClient.put<{ likes: string[] }>(url)
+      : await postsClient.delete<{ likes: string[] }>(url);
+    return response.data.likes;
+  },
+
+  async addComment(id: string, texto: string, autorNome: string, parentId?: string): Promise<PostComment> {
     await requireToken();
     const response = await postsClient.post<{ data: PostComment }>(`/${id}/comment`, {
       texto,
       autorNome,
+      ...(parentId ? { parentId } : {}),
     });
     return response.data.data;
   },

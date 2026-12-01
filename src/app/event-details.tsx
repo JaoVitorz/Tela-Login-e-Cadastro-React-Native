@@ -32,7 +32,7 @@ import {
 } from "lucide-react-native";
 import { authApi } from "@/services/api";
 import { eventsApi, getEventsErrorMessage } from "@/services/eventsApi";
-import { colors } from "@/theme/colors";
+import { defineStyles, useColors } from "@/theme/ThemeProvider";
 import type { EventStatus, EventType, PetEvent } from "@/types/events";
 
 const categoryLabels: Record<EventType, string> = {
@@ -55,6 +55,8 @@ export default function EventDetailsScreen() {
 }
 
 function AuthenticatedEventDetailsScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const eventId = Array.isArray(id) ? id[0] : id;
   const [event, setEvent] = useState<PetEvent | null>(null);
@@ -419,8 +421,8 @@ function AuthenticatedEventDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#f7faf7" },
+const useStyles = defineStyles((colors) => StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.tone("#f7faf7", colors.background) },
   header: {
     backgroundColor: colors.brandPanel,
     paddingTop: 20,
@@ -463,7 +465,7 @@ const styles = StyleSheet.create({
   },
   bannerFallbackText: { color: colors.white, fontSize: 18, fontWeight: "800" },
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 17,
     padding: 18,
     gap: 14,
@@ -474,19 +476,19 @@ const styles = StyleSheet.create({
   },
   badges: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   categoryBadge: {
-    backgroundColor: "#e5f7ea",
+    backgroundColor: colors.tone("#e5f7ea", colors.tabsBackground),
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
   },
-  categoryText: { fontSize: 11, color: colors.brandPanel, fontWeight: "800" },
+  categoryText: { fontSize: 11, color: colors.brandText, fontWeight: "800" },
   statusBadge: {
-    backgroundColor: "#e9f1ff",
+    backgroundColor: colors.tone("#e9f1ff", "#24374f"),
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
   },
-  cancelledBadge: { backgroundColor: "#feecec" },
+  cancelledBadge: { backgroundColor: colors.tone("#feecec", colors.errorBackground) },
   statusText: { fontSize: 11, color: colors.loginMuted, fontWeight: "800" },
   title: {
     fontSize: 26,
@@ -498,12 +500,12 @@ const styles = StyleSheet.create({
   description: { fontSize: 14, color: colors.loginMuted, lineHeight: 22 },
   tags: { flexDirection: "row", gap: 7, flexWrap: "wrap" },
   tag: {
-    backgroundColor: "#f0f5f1",
+    backgroundColor: colors.tone("#f0f5f1", colors.tabsBackground),
     borderRadius: 12,
     paddingHorizontal: 9,
     paddingVertical: 5,
   },
-  tagText: { fontSize: 11, color: colors.brandPanel, fontWeight: "700" },
+  tagText: { fontSize: 11, color: colors.brandText, fontWeight: "700" },
   infoRow: {
     flexDirection: "row",
     gap: 11,
@@ -519,14 +521,14 @@ const styles = StyleSheet.create({
   },
   infoText: { fontSize: 14, color: colors.textDark, lineHeight: 20 },
   ownerActions: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 17,
     padding: 18,
     gap: 11,
   },
   ownerTitle: {
     fontSize: 14,
-    color: colors.brandPanel,
+    color: colors.brandText,
     fontWeight: "800",
     textAlign: "center",
     marginBottom: 2,
@@ -534,7 +536,7 @@ const styles = StyleSheet.create({
   editButton: {
     height: 50,
     borderRadius: 12,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -555,7 +557,7 @@ const styles = StyleSheet.create({
   participateButton: {
     height: 52,
     borderRadius: 13,
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -564,7 +566,7 @@ const styles = StyleSheet.create({
   actionText: { color: colors.white, fontSize: 15, fontWeight: "800" },
   center: {
     flex: 1,
-    backgroundColor: "#f7faf7",
+    backgroundColor: colors.tone("#f7faf7", colors.background),
     alignItems: "center",
     justifyContent: "center",
     padding: 30,
@@ -584,7 +586,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   primaryButton: {
-    backgroundColor: colors.action,
+    backgroundColor: colors.actionFill,
     paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 20,
@@ -593,4 +595,4 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: colors.white, fontWeight: "800" },
   linkButton: { padding: 8 },
   linkText: { color: colors.action, fontWeight: "800" },
-});
+}));
